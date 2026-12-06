@@ -38,22 +38,22 @@
       </form>
 
       <form data-form="verify" novalidate hidden>
-        <p class="muted small-text">Masukkan 6 angka yang dikirim ke <b data-part="verify-email"></b>.</p>
+        <p class="muted small-text">Ketik 6 angka yang dikirim ke <b data-part="verify-email"></b>.</p>
         <label class="field">Kode verifikasi<input class="input" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
         <div class="row space-between small-text"><button type="button" class="link-button" data-action="resend">Kirim ulang kode</button><button type="button" class="link-button" data-mode-link="login">Kembali</button></div>
       </form>
 
       <form data-form="forgot" novalidate hidden>
-        <p class="muted small-text">Kami kirim kode ke email kamu untuk membuat sandi baru.</p>
+        <p class="muted small-text">Kodenya kami kirim ke email kamu, buat bikin sandi baru.</p>
         <label class="field">Email<input class="input" name="email" type="email" autocomplete="email" required></label>
-        <div class="small-text"><button type="button" class="link-button" data-mode-link="login">Kembali ke Masuk</button></div>
+        <div class="small-text"><button type="button" class="link-button" data-mode-link="login">Balik ke halaman masuk</button></div>
       </form>
 
       <form data-form="reset" novalidate hidden>
-        <p class="muted small-text">Kode sudah dikirim ke <b data-part="reset-email"></b>.</p>
+        <p class="muted small-text">Kodenya udah dikirim ke <b data-part="reset-email"></b>.</p>
         <label class="field">Kode<input class="input" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
         <label class="field">Sandi baru<input class="input" name="password" type="password" autocomplete="new-password" required></label>
-        <div class="small-text"><button type="button" class="link-button" data-mode-link="login">Kembali ke Masuk</button></div>
+        <div class="small-text"><button type="button" class="link-button" data-mode-link="login">Balik ke halaman masuk</button></div>
       </form>
 
       <div class="turnstile-box" data-part="turnstile"></div>

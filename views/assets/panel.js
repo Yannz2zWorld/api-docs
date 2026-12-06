@@ -9,7 +9,9 @@
   const ACTION_NAMES = {
     login: 'Masuk', logout: 'Keluar', register: 'Daftar', login_failed: 'Gagal masuk', email_verify: 'Verifikasi email',
     password_reset: 'Ganti sandi', ban_user: 'Blokir user', unban_user: 'Buka blokir', update_settings: 'Ubah pengaturan',
-    create_invoice: 'Buat tagihan', save_package: 'Simpan paket', new_api_key: 'Buat API key'
+    create_order: 'Bikin pesanan', send_proof: 'Kirim bukti bayar', approve_order: 'Terima pembayaran', reject_order: 'Tolak pembayaran',
+    save_package: 'Simpan paket', save_payment_settings: 'Ubah cara bayar', save_qris_manual: 'Ganti QRIS manual',
+    delete_qris_manual: 'Hapus QRIS manual', new_api_key: 'Bikin API key'
   };
   const loadedTabs = new Set();
 
@@ -32,7 +34,7 @@
   async function readSummary() {
     const summaryResult = await YannApi.request('/panel/api/summary');
     if (!summaryResult.ok) {
-      YannApi.showToast(summaryResult.data.message || 'Ringkasan gagal dimuat.');
+      YannApi.showToast(summaryResult.data.message || 'Ringkasan gagal diambil. Coba refresh.');
       return null;
     }
     summaryData = summaryResult.data;
@@ -117,7 +119,7 @@
     const statusButton = clickEvent.target.closest('[data-user-id]');
     if (!statusButton) return;
     const newStatus = statusButton.dataset.newStatus;
-    if (newStatus === 'banned' && !confirm('Blokir user ini? Dia langsung ter-logout.')) return;
+    if (newStatus === 'banned' && !confirm('Blokir user ini? Dia bakal langsung ke-logout.')) return;
     statusButton.disabled = true;
     const statusResult = await YannApi.request(`/panel/api/users/${statusButton.dataset.userId}/status`, { method: 'POST', body: { status: newStatus } });
     YannApi.showToast(statusResult.ok ? (newStatus === 'banned' ? 'User diblokir' : 'Blokir dibuka') : (statusResult.data.message || 'Gagal'));
@@ -125,52 +127,144 @@
   });
 
   // ---------- Premium ----------
-  const STATUS_NAMES = { pending: 'Menunggu', paid: 'Lunas', expired: 'Kedaluwarsa' };
-  const STATUS_BADGES = { pending: 'accent', paid: 'good', expired: 'danger' };
+  const METHOD_NAMES = { qris_auto: 'QRIS otomatis', qris_manual: 'QRIS manual', gopay: 'GoPay', dana: 'DANA' };
+  const STATUS_NAMES = { pending: 'Belum bayar', checking: 'Perlu dicek', paid: 'Lunas', rejected: 'Ditolak', expired: 'Kedaluwarsa' };
+  const STATUS_BADGES = { pending: '', checking: 'accent', paid: 'good', rejected: 'danger', expired: 'danger' };
   const packageForm = document.querySelector('[data-form="package"]');
+  const paymentSettingsForm = document.querySelector('[data-form="payment-settings"]');
+  const qrisManualForm = document.querySelector('[data-form="qris-manual"]');
   let premiumPackages = [];
 
   function formatRupiah(amount) {
     return 'Rp' + Number(amount || 0).toLocaleString('id-ID');
   }
 
+  function showFormMessage(partName, isSuccess, messageText) {
+    const messageElement = findPart(partName);
+    messageElement.textContent = messageText;
+    messageElement.className = 'message ' + (isSuccess ? 'success' : 'error');
+  }
+
+  function renderReviewList(orders) {
+    const checkingOrders = orders.filter((order) => order.status === 'checking');
+    findPart('review-list').innerHTML = checkingOrders.length
+      ? checkingOrders.map((order) => `
+          <div class="tile order-review" data-review-order="${YannApi.escapeText(order.orderId)}">
+            <div>
+              <div class="list-title">${YannApi.escapeText(order.packageName)} · ${formatRupiah(order.total)}</div>
+              <div class="muted small-text">${METHOD_NAMES[order.method]} · ${YannApi.escapeText(order.email)} · ${YannApi.escapeText(order.orderId)} · ${YannApi.timeAgo(order.createdAt)}</div>
+              <label class="field spaced">Alasan kalau ditolak<input class="input" name="rejectReason" maxlength="200" placeholder="Nominalnya beda / bukti nggak jelas"></label>
+              <div class="row actions">
+                <button type="button" class="button small" data-review-action="approve">Terima</button>
+                <button type="button" class="button small danger" data-review-action="reject">Tolak</button>
+              </div>
+            </div>
+            <a href="/panel/api/premium/orders/${encodeURIComponent(order.orderId)}/proof" target="_blank" rel="noopener">
+              <img class="proof-image" src="/panel/api/premium/orders/${encodeURIComponent(order.orderId)}/proof" alt="Bukti bayar" loading="lazy">
+            </a>
+          </div>`).join('')
+      : '<div class="empty">Aman, nggak ada yang perlu dicek.</div>';
+  }
+
+  function renderQrisManualPreview(paymentSettings) {
+    const hasImage = Boolean(paymentSettings.qrisManualUpdatedAt);
+    findPart('qris-manual-preview').innerHTML = hasImage
+      ? `<img class="qris-image" src="/panel/api/premium/qris-manual?v=${new Date(paymentSettings.qrisManualUpdatedAt).getTime()}" alt="QRIS manual">`
+      : '<div class="empty">Belum ada gambar QRIS.</div>';
+    document.querySelector('[data-action="delete-qris-manual"]').hidden = !hasImage;
+  }
+
   async function loadPremium() {
     const premiumResult = await YannApi.request('/panel/api/premium');
     if (!premiumResult.ok) {
-      findPart('payment-state').textContent = premiumResult.data.message || 'Gagal memuat. Sudah jalankan migrations/027?';
+      findPart('payment-state').textContent = premiumResult.data.message || 'Gagal ngambil data. Migrasi 027 udah dijalanin?';
       return;
     }
     const premiumData = premiumResult.data;
     premiumPackages = premiumData.packages;
     const paymentBadges = [
-      premiumData.paymentReady ? '<span class="badge good">Meldapay tersambung</span>' : '<span class="badge danger">MELDAPAY_API_KEY belum diisi</span>',
-      premiumData.webhookReady ? '<span class="badge good">Webhook siap</span>' : '<span class="badge danger">MELDAPAY_WEBHOOK_SECRET belum diisi</span>',
-      premiumData.sandbox ? '<span class="badge accent">Sandbox</span>' : ''
+      premiumData.qrisAutoReady ? '<span class="badge good">QRIS otomatis nyala</span>' : '<span class="badge">QRIS otomatis mati</span>',
+      premiumData.qrisAutoReady ? (premiumData.qrisAutoWebhookReady ? '<span class="badge good">Webhook siap</span>' : '<span class="badge danger">Webhook belum diatur</span>') : '',
+      premiumData.testMode ? '<span class="badge accent">Mode tes</span>' : '',
+      premiumData.methods.length ? '' : '<span class="badge danger">Belum ada cara bayar</span>'
     ];
     findPart('payment-state').innerHTML = `<span class="row">${paymentBadges.join('')}</span>`;
     findPart('income').innerHTML = [
-      ['Pemasukan bulan ini', formatRupiah(premiumData.income.paidThisMonth)],
-      ['Total pemasukan', formatRupiah(premiumData.income.paidTotal)],
-      ['Transaksi lunas', premiumData.income.paidCount]
+      ['Bulan ini', formatRupiah(premiumData.income.paidThisMonth)],
+      ['Total masuk', formatRupiah(premiumData.income.paidTotal)],
+      ['Lunas', premiumData.income.paidCount],
+      ['Perlu dicek', premiumData.income.checkingCount]
     ].map(([labelText, valueText]) => `<div class="tile"><div class="stat-number">${YannApi.escapeText(valueText)}</div><div class="stat-label">${labelText}</div></div>`).join('');
+    renderReviewList(premiumData.orders);
+    for (const fieldName of ['gopayNumber', 'gopayName', 'danaNumber', 'danaName']) paymentSettingsForm.elements[fieldName].value = premiumData.paymentSettings[fieldName];
+    renderQrisManualPreview(premiumData.paymentSettings);
     findPart('package-list').innerHTML = premiumPackages.length
       ? premiumPackages.map((premiumPackage) => `
           <div class="tile list-item">
             <span class="list-main"><span class="list-title">${YannApi.escapeText(premiumPackage.name)}</span><br>
               <span class="muted small-text">${formatRupiah(premiumPackage.price)} · ${premiumPackage.durationDays} hari</span></span>
-            <span class="badge ${premiumPackage.active ? 'good' : ''}">${premiumPackage.active ? 'Aktif' : 'Nonaktif'}</span>
+            <span class="badge ${premiumPackage.active ? 'good' : ''}">${premiumPackage.active ? 'Aktif' : 'Mati'}</span>
             <button type="button" class="button small secondary" data-edit-package="${premiumPackage.id}">Edit</button>
           </div>`).join('')
-      : '<div class="empty">Belum ada paket. Tambahkan di atas.</div>';
-    findPart('invoice-list').innerHTML = premiumData.invoices.length
-      ? premiumData.invoices.map((invoice) => `
+      : '<div class="empty">Belum ada paket. Tambahin di atas.</div>';
+    findPart('order-list').innerHTML = premiumData.orders.length
+      ? premiumData.orders.map((order) => `
           <div class="activity">
-            <span><b>${YannApi.escapeText(invoice.packageName)}</b> · ${formatRupiah(invoice.total)}<br>
-              <span class="muted small-text">${YannApi.escapeText(invoice.email)} · ${YannApi.escapeText(invoice.invoiceId)} · ${YannApi.timeAgo(invoice.createdAt)}</span></span>
-            <span class="badge ${STATUS_BADGES[invoice.status]}">${STATUS_NAMES[invoice.status]}</span>
+            <span><b>${YannApi.escapeText(order.packageName)}</b> · ${METHOD_NAMES[order.method]} · ${formatRupiah(order.total)}<br>
+              <span class="muted small-text">${YannApi.escapeText(order.email)} · ${YannApi.escapeText(order.orderId)} · ${YannApi.timeAgo(order.createdAt)}</span></span>
+            <span class="badge ${STATUS_BADGES[order.status]}">${STATUS_NAMES[order.status]}</span>
           </div>`).join('')
-      : '<div class="empty">Belum ada tagihan.</div>';
+      : '<div class="empty">Belum ada pesanan.</div>';
   }
+
+  findPart('review-list').addEventListener('click', async (clickEvent) => {
+    const reviewButton = clickEvent.target.closest('[data-review-action]');
+    if (!reviewButton) return;
+    const reviewItem = reviewButton.closest('[data-review-order]');
+    const reviewAction = reviewButton.dataset.reviewAction;
+    if (reviewAction === 'approve' && !confirm('Yakin pembayarannya udah masuk?')) return;
+    reviewButton.disabled = true;
+    const reviewResult = await YannApi.request(`/panel/api/premium/orders/${encodeURIComponent(reviewItem.dataset.reviewOrder)}/${reviewAction}`, {
+      method: 'POST',
+      body: reviewAction === 'reject' ? { reason: reviewItem.querySelector('[name="rejectReason"]').value } : {}
+    });
+    reviewButton.disabled = false;
+    if (!reviewResult.ok) return YannApi.showToast(reviewResult.data.message || 'Gagal. Coba lagi.');
+    YannApi.showToast(reviewAction === 'approve' ? 'Diterima, Premium-nya udah aktif.' : 'Ditolak. Pembeli bisa kirim ulang bukti.');
+    loadPremium();
+  });
+
+  paymentSettingsForm.addEventListener('submit', async (submitEvent) => {
+    submitEvent.preventDefault();
+    const saveResult = await YannApi.request('/panel/api/premium/payment-settings', {
+      method: 'POST',
+      body: Object.fromEntries(['gopayNumber', 'gopayName', 'danaNumber', 'danaName'].map((fieldName) => [fieldName, paymentSettingsForm.elements[fieldName].value]))
+    });
+    showFormMessage('payment-settings-message', saveResult.ok, saveResult.ok ? 'Udah disimpan.' : (saveResult.data.message || 'Gagal nyimpen.'));
+    if (saveResult.ok) loadPremium();
+  });
+
+  qrisManualForm.addEventListener('submit', async (submitEvent) => {
+    submitEvent.preventDefault();
+    let imageDataUrl;
+    try {
+      imageDataUrl = await YannApi.readImageForUpload(qrisManualForm.elements.qrisImage.files[0]);
+    } catch (error) {
+      return YannApi.showToast(error.message);
+    }
+    const uploadResult = await YannApi.request('/panel/api/premium/qris-manual', { method: 'POST', body: { image: imageDataUrl } });
+    if (!uploadResult.ok) return YannApi.showToast(uploadResult.data.message || 'Upload gagal.');
+    qrisManualForm.reset();
+    YannApi.showToast('QRIS udah diganti.');
+    loadPremium();
+  });
+
+  document.querySelector('[data-action="delete-qris-manual"]').addEventListener('click', async () => {
+    if (!confirm('Hapus gambar QRIS manual? Pembeli nggak bisa pilih QRIS manual lagi.')) return;
+    const deleteResult = await YannApi.request('/panel/api/premium/qris-manual', { method: 'DELETE' });
+    if (!deleteResult.ok) return YannApi.showToast(deleteResult.data.message || 'Gagal ngehapus.');
+    loadPremium();
+  });
 
   function resetPackageForm() {
     packageForm.reset();
@@ -189,7 +283,7 @@
     packageForm.elements.price.value = premiumPackage.price;
     packageForm.elements.durationDays.value = premiumPackage.durationDays;
     packageForm.elements.active.checked = premiumPackage.active;
-    findPart('package-submit').textContent = 'Simpan perubahan';
+    findPart('package-submit').textContent = 'Simpan';
     document.querySelector('[data-action="cancel-edit"]').hidden = false;
     packageForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
@@ -197,7 +291,6 @@
 
   packageForm.addEventListener('submit', async (submitEvent) => {
     submitEvent.preventDefault();
-    const packageMessage = findPart('package-message');
     const saveResult = await YannApi.request('/panel/api/premium/packages', {
       method: 'POST',
       body: {
@@ -208,8 +301,7 @@
         active: packageForm.elements.active.checked
       }
     });
-    packageMessage.textContent = saveResult.ok ? 'Paket tersimpan.' : (saveResult.data.message || 'Gagal menyimpan.');
-    packageMessage.className = 'message ' + (saveResult.ok ? 'success' : 'error');
+    showFormMessage('package-message', saveResult.ok, saveResult.ok ? 'Paketnya udah disimpan.' : (saveResult.data.message || 'Gagal nyimpen.'));
     if (saveResult.ok) {
       resetPackageForm();
       loadPremium();
@@ -252,7 +344,7 @@
       }
     });
     saveButton.disabled = false;
-    settingsMessage.textContent = saveResult.ok ? 'Tersimpan.' : (saveResult.data.message || 'Gagal menyimpan.');
+    settingsMessage.textContent = saveResult.ok ? 'Tersimpan.' : (saveResult.data.message || 'Gagal nyimpen.');
     settingsMessage.className = 'message ' + (saveResult.ok ? 'success' : 'error');
     if (saveResult.ok) summaryData = null;
   });

@@ -84,9 +84,9 @@
     const endpoint = allEndpoints[Number(cardElement.dataset.index)];
     try {
       await navigator.clipboard.writeText(makeRequestUrl(endpoint, cardElement.querySelector('form')));
-      YannApi.showToast('Link tersalin');
+      YannApi.showToast('Link-nya udah disalin');
     } catch {
-      YannApi.showToast('Gagal menyalin');
+      YannApi.showToast('Gagal nyalin');
     }
   });
 

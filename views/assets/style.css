@@ -251,7 +251,19 @@ details.endpoint[open] { box-shadow: 6px 6px 0 var(--ink); }
 .form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .package-form { margin-bottom: 16px; }
 .key-text { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
-[data-part="invoice"] { scroll-margin-top: 80px; }
+[data-part="order"] { scroll-margin-top: 80px; }
+.package-card.chosen { background: var(--accent); }
+.method-picker { margin-top: 16px; }
+.method-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 8px; }
+.method-option { display: grid; gap: 4px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.method-option:hover { background: var(--accent); }
+.method-option:disabled { opacity: .6; cursor: wait; }
+.transfer-target { display: grid; justify-items: center; gap: 6px; padding: 14px 18px; background: var(--surface); border: var(--border); box-shadow: var(--shadow); min-width: min(260px, 100%); }
+.transfer-number { font-size: 22px; font-weight: 700; }
+.proof-form { display: grid; gap: 10px; width: min(360px, 100%); text-align: left; }
+.proof-image { width: 100%; max-height: 420px; object-fit: contain; background: #fff; border: var(--border); }
+.order-review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px); gap: 12px; align-items: start; }
+@media (max-width: 720px) { .order-review { grid-template-columns: 1fr; } }
 
 /* ---------- Toast & halaman status ---------- */
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 10px 18px; font-size: 14px; font-weight: 700; z-index: 50; max-width: calc(100% - 28px); background: var(--accent); }

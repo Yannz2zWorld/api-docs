@@ -59,13 +59,45 @@
 
       <div data-panel="premium" hidden>
         <section class="card section">
-          <h2 class="section-title">Pembayaran</h2>
+          <h2 class="section-title">Pemasukan</h2>
           <p class="section-note" data-part="payment-state"></p>
           <div class="stats money" data-part="income"></div>
         </section>
         <section class="card section">
+          <h2 class="section-title">Perlu dicek</h2>
+          <p class="section-note">Bukti bayar dari QRIS manual, GoPay, dan DANA. Cocokin dulu sama mutasi, baru klik Terima.</p>
+          <div class="list" data-part="review-list"></div>
+        </section>
+        <section class="card section">
+          <h2 class="section-title">Cara bayar</h2>
+          <p class="section-note">Yang dikosongin nggak bakal muncul ke pembeli. QRIS otomatis nyala sendiri kalau kuncinya udah diisi di Vercel.</p>
+          <form class="package-form" data-form="payment-settings">
+            <div class="form-pair">
+              <label class="field">Nomor GoPay<input class="input" name="gopayNumber" inputmode="numeric" maxlength="15" placeholder="081234567890"></label>
+              <label class="field">Nama di GoPay<input class="input" name="gopayName" maxlength="60" placeholder="Nama pemilik"></label>
+            </div>
+            <div class="form-pair">
+              <label class="field">Nomor DANA<input class="input" name="danaNumber" inputmode="numeric" maxlength="15" placeholder="081234567890"></label>
+              <label class="field">Nama di DANA<input class="input" name="danaName" maxlength="60" placeholder="Nama pemilik"></label>
+            </div>
+            <div class="row actions"><button class="button small" type="submit">Simpan</button></div>
+            <p class="message" data-part="payment-settings-message" role="status"></p>
+          </form>
+          <div class="field">QRIS manual</div>
+          <div class="order-review">
+            <div data-part="qris-manual-preview"></div>
+            <form class="proof-form" data-form="qris-manual">
+              <input class="input" type="file" name="qrisImage" accept="image/jpeg,image/png,image/webp" required>
+              <div class="row actions">
+                <button class="button small" type="submit">Upload QRIS</button>
+                <button class="button small danger" type="button" data-action="delete-qris-manual" hidden>Hapus</button>
+              </div>
+            </form>
+          </div>
+        </section>
+        <section class="card section">
           <h2 class="section-title">Paket Premium</h2>
-          <p class="section-note">Harga dalam Rupiah. Paket nonaktif tidak tampil ke user.</p>
+          <p class="section-note">Harga dalam Rupiah. Paket yang dimatiin nggak muncul ke pembeli.</p>
           <form class="package-form" data-form="package">
             <input type="hidden" name="id">
             <label class="field">Nama paket<input class="input" name="name" maxlength="40" placeholder="Premium 30 hari" required></label>
@@ -74,21 +106,21 @@
               <label class="field">Durasi (hari)<input class="input" name="durationDays" type="number" inputmode="numeric" min="1" max="3650" step="1" placeholder="30" required></label>
             </div>
             <label class="switch"><input type="checkbox" name="active" checked><span class="switch-track"></span>Aktif</label>
-            <div class="row actions"><button class="button small" type="submit" data-part="package-submit">Tambah paket</button><button class="button small secondary" type="button" data-action="cancel-edit" hidden>Batal edit</button></div>
+            <div class="row actions"><button class="button small" type="submit" data-part="package-submit">Tambah paket</button><button class="button small secondary" type="button" data-action="cancel-edit" hidden>Batal</button></div>
             <p class="message" data-part="package-message" role="status"></p>
           </form>
           <div class="list" data-part="package-list"></div>
         </section>
         <section class="card section">
-          <h2 class="section-title">Tagihan terbaru</h2>
-          <div data-part="invoice-list"></div>
+          <h2 class="section-title">Pesanan terbaru</h2>
+          <div data-part="order-list"></div>
         </section>
       </div>
 
       <div data-panel="endpoints" hidden>
         <section class="card section">
           <h2 class="section-title">Endpoint</h2>
-          <p class="section-note">Tambah endpoint: taruh file .js di folder <code>plugin/</code> lalu push ke GitHub. Vercel deploy otomatis.</p>
+          <p class="section-note">Mau nambah endpoint? Taruh file .js di folder <code>plugin/</code> lalu push ke GitHub. Vercel deploy otomatis.</p>
           <div class="list" data-part="endpoint-list"></div>
         </section>
       </div>
@@ -96,13 +128,13 @@
       <div data-panel="settings" hidden>
         <section class="card section">
           <h2 class="section-title">Maintenance</h2>
-          <p class="section-note">Saat aktif, web dan API tertutup untuk semua orang kecuali kamu.</p>
+          <p class="section-note">Kalau nyala, web dan API ketutup buat semua orang kecuali kamu.</p>
           <label class="switch"><input type="checkbox" data-part="maintenance-enabled"><span class="switch-track"></span>Mode maintenance</label>
           <label class="field spaced">Pesan maintenance<input class="input" maxlength="300" data-part="maintenance-message"></label>
         </section>
         <section class="card section">
           <h2 class="section-title">Pengumuman</h2>
-          <p class="section-note">Tampil di halaman login dan Home. Kosongkan untuk menyembunyikan.</p>
+          <p class="section-note">Muncul di halaman login dan Home. Kosongin aja kalau nggak perlu.</p>
           <textarea class="input" maxlength="500" data-part="announce-message" aria-label="Pengumuman"></textarea>
         </section>
         <button type="button" class="button" data-action="save-settings">Simpan</button>

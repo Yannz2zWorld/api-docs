@@ -27,17 +27,18 @@
     <main>
       <section class="card section">
         <h1>Premium</h1>
-        <p class="section-note" data-part="premium-state">Memuat…</p>
-        <p class="small-text muted" data-part="sandbox-note" hidden>Mode sandbox (tes): pembayaran tidak sungguhan.</p>
+        <p class="section-note" data-part="premium-state">Bentar, lagi dicek…</p>
+        <p class="small-text muted" data-part="test-note" hidden>Lagi mode tes, jadi pembayaran QRIS otomatis belum beneran.</p>
       </section>
-      <section class="card section" data-part="invoice" hidden></section>
+      <section class="card section" data-part="order" hidden></section>
       <section class="card section">
         <h2 class="section-title">Pilih paket</h2>
-        <p class="section-note">Bayar pakai QRIS (semua e-wallet dan m-banking). Premium aktif otomatis setelah bayar.</p>
+        <p class="section-note">Bisa bayar pakai QRIS, GoPay, atau DANA. Abis bayar, Premium langsung kepake.</p>
         <div class="package-grid" data-part="packages"></div>
+        <div class="method-picker" data-part="methods" hidden></div>
       </section>
       <section class="card section">
-        <h2 class="section-title">Riwayat tagihan</h2>
+        <h2 class="section-title">Pesanan kamu</h2>
         <div data-part="history"></div>
       </section>
     </main>

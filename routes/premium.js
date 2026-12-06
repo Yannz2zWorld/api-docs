@@ -1,26 +1,41 @@
 'use strict';
-// Premium (QRIS Meldapay), API key pribadi, dan webhook Meldapay.
+// Premium: paket, pesanan (QRIS otomatis, QRIS manual, GoPay, DANA), bukti bayar,
+// API key pribadi, dan webhook QRIS otomatis.
 const express = require('express');
 const QRCode = require('qrcode');
 const premiumService = require('../services/premiumService');
 const meldapayService = require('../services/meldapayService');
 const apiKeyService = require('../services/apiKeyService');
 const auditService = require('../services/auditService');
-const { query } = require('../lib/db');
+const { readImageDataUrl } = require('../lib/imageData');
 const { apiNeedsLogin, apiNeedsOwner } = require('../lib/session');
 const { readVisitorIp } = require('../lib/visitor');
 
 const router = express.Router();
 const webhookRouter = express.Router();
 
+// Alamat yang menerima gambar (bukti bayar, QRIS manual): body JSON boleh sampai 2 MB.
+const LARGE_BODY_PATHS = /^\/(account\/premium\/orders\/[A-Z0-9]{1,40}\/proof|panel\/api\/premium\/qris-manual)$/;
+
 function sendPremiumError(response, error, next) {
   if (error instanceof premiumService.PremiumError) {
     return response.status(error.statusCode).json({ success: false, error: error.errorCode, message: error.message });
   }
   if (error && String(error.code || '').startsWith('MELDAPAY_')) {
-    return response.status(502).json({ success: false, error: error.code, message: 'Pembayaran lagi gangguan. Coba lagi sebentar ya.' });
+    return response.status(502).json({ success: false, error: 'PAYMENT_GATEWAY_ERROR', message: 'QRIS otomatis lagi gangguan. Coba bentar lagi, atau pilih cara bayar lain.' });
   }
   next(error);
+}
+
+function sendImage(response, imageRow) {
+  if (!imageRow) return response.status(404).send('Gambar nggak ada');
+  response.set('Cache-Control', 'private, no-store').type(imageRow.mime).send(imageRow.data);
+}
+
+function writeAudit(request, action, targetType, targetId, metadata) {
+  return auditService.writeAudit({
+    actorUserId: request.account.id, action, targetType, targetId, metadata: metadata || {}, ipAddress: readVisitorIp(request)
+  }).catch(() => {});
 }
 
 router.use(['/account/premium', '/account/api-key', '/panel/api/premium'], (request, response, next) => {
@@ -28,55 +43,71 @@ router.use(['/account/premium', '/account/api-key', '/panel/api/premium'], (requ
   next();
 });
 
-// ---------- User: status Premium, paket, tagihan ----------
+// ---------- User: status, paket, pesanan ----------
 router.get('/account/premium', apiNeedsLogin, async (request, response, next) => {
   try {
+    const paymentSettings = await premiumService.readPaymentSettings();
     response.json({
       success: true,
-      paymentReady: meldapayService.isConfigured(),
-      sandbox: meldapayService.isSandbox(),
       premium: await premiumService.readUserPremium(request.account.id),
       packages: await premiumService.listPackages(false),
-      invoices: await premiumService.listUserInvoices(request.account.id)
+      methods: premiumService.listAvailableMethods(paymentSettings),
+      testMode: meldapayService.isSandbox(),
+      orders: await premiumService.listUserOrders(request.account.id)
     });
   } catch (error) {
     next(error);
   }
 });
 
-router.post('/account/premium/invoices', apiNeedsLogin, async (request, response, next) => {
+router.post('/account/premium/orders', apiNeedsLogin, async (request, response, next) => {
   try {
-    const invoice = await premiumService.createInvoiceForUser(request.account.id, request.body && request.body.packageId);
-    await auditService.writeAudit({
-      actorUserId: request.account.id, action: 'create_invoice', targetType: 'invoice', targetId: invoice.invoiceId,
-      metadata: { amount: invoice.amount }, ipAddress: readVisitorIp(request)
-    }).catch(() => {});
-    response.status(201).json({ success: true, invoice });
+    const requestBody = request.body || {};
+    const order = await premiumService.createOrder(request.account.id, requestBody.packageId, requestBody.method);
+    await writeAudit(request, 'create_order', 'order', order.orderId, { amount: order.amount, method: order.method });
+    response.status(201).json({ success: true, order: await premiumService.readOrderForUser(request.account.id, order.orderId) });
   } catch (error) {
     sendPremiumError(response, error, next);
   }
 });
 
-router.get('/account/premium/invoices/:invoiceId', apiNeedsLogin, async (request, response, next) => {
+router.get('/account/premium/orders/:orderId', apiNeedsLogin, async (request, response, next) => {
   try {
-    const invoice = await premiumService.readInvoiceForUser(request.account.id, request.params.invoiceId);
-    if (!invoice) return response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Tagihan tidak ditemukan.' });
-    response.json({ success: true, invoice, premium: await premiumService.readUserPremium(request.account.id) });
+    const order = await premiumService.readOrderForUser(request.account.id, request.params.orderId);
+    if (!order) return response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Pesanannya nggak ketemu.' });
+    response.json({ success: true, order, premium: await premiumService.readUserPremium(request.account.id) });
   } catch (error) {
     next(error);
   }
 });
 
-// Gambar QR dibuat sendiri dari qr_string Meldapay (SVG), jadi tidak bergantung ke gambar/halaman Meldapay.
-router.get('/account/premium/invoices/:invoiceId/qr.svg', apiNeedsLogin, async (request, response, next) => {
+// QR untuk QRIS otomatis dibuat sendiri dari kode QRIS gateway.
+router.get('/account/premium/orders/:orderId/qr.svg', apiNeedsLogin, async (request, response, next) => {
   try {
-    const [invoiceRow] = await query(
-      'SELECT qr_string FROM meldapay_invoices WHERE invoice_id = $1 AND user_id = $2 AND status = $3',
-      [String(request.params.invoiceId).slice(0, 80), request.account.id, 'pending']
-    );
-    if (!invoiceRow || !invoiceRow.qr_string) return response.status(404).send('QR tidak ditemukan');
-    const qrSvg = await QRCode.toString(invoiceRow.qr_string, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+    const qrString = await premiumService.readOrderQrString(request.account.id, request.params.orderId);
+    if (!qrString) return response.status(404).send('QR nggak ada');
+    const qrSvg = await QRCode.toString(qrString, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
     response.set('Cache-Control', 'private, no-store').type('image/svg+xml').send(qrSvg);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/account/premium/orders/:orderId/proof', apiNeedsLogin, async (request, response, next) => {
+  try {
+    const image = readImageDataUrl(request.body && request.body.image);
+    if (image.problem) return response.status(400).json({ success: false, error: 'BAD_IMAGE', message: image.problem });
+    await premiumService.saveOrderProof(request.account.id, request.params.orderId, image);
+    await writeAudit(request, 'send_proof', 'order', request.params.orderId);
+    response.json({ success: true, order: await premiumService.readOrderForUser(request.account.id, request.params.orderId) });
+  } catch (error) {
+    sendPremiumError(response, error, next);
+  }
+});
+
+router.get('/account/premium/qris-manual', apiNeedsLogin, async (request, response, next) => {
+  try {
+    sendImage(response, await premiumService.readQrisManualImage());
   } catch (error) {
     next(error);
   }
@@ -98,23 +129,26 @@ router.get('/account/api-key', apiNeedsLogin, async (request, response, next) =>
 router.post('/account/api-key', apiNeedsLogin, async (request, response, next) => {
   try {
     const plainKey = await apiKeyService.makeNewKey(request.account.id);
-    await auditService.writeAudit({ actorUserId: request.account.id, action: 'new_api_key', targetType: 'api_key', ipAddress: readVisitorIp(request) }).catch(() => {});
+    await writeAudit(request, 'new_api_key', 'api_key', null);
     response.json({ success: true, apiKey: plainKey });
   } catch (error) {
     next(error);
   }
 });
 
-// ---------- Dev Panel: paket, tagihan, pemasukan ----------
+// ---------- Dev Panel ----------
 router.get('/panel/api/premium', apiNeedsOwner, async (request, response, next) => {
   try {
+    const paymentSettings = await premiumService.readPaymentSettings();
     response.json({
       success: true,
-      paymentReady: meldapayService.isConfigured(),
-      sandbox: meldapayService.isSandbox(),
-      webhookReady: Boolean(process.env.MELDAPAY_WEBHOOK_SECRET),
+      qrisAutoReady: meldapayService.isConfigured(),
+      qrisAutoWebhookReady: Boolean(process.env.MELDAPAY_WEBHOOK_SECRET),
+      testMode: meldapayService.isSandbox(),
+      paymentSettings,
+      methods: premiumService.listAvailableMethods(paymentSettings),
       packages: await premiumService.listPackages(true),
-      invoices: await premiumService.listRecentInvoices(),
+      orders: await premiumService.listRecentOrders(),
       income: await premiumService.readIncomeSummary()
     });
   } catch (error) {
@@ -128,18 +162,89 @@ router.post('/panel/api/premium/packages', apiNeedsOwner, async (request, respon
     const packageProblem = premiumService.readPackageProblem(packageInput);
     if (packageProblem) return response.status(400).json({ success: false, error: 'BAD_PACKAGE', message: packageProblem });
     const savedPackage = await premiumService.savePackage(packageInput);
-    if (!savedPackage) return response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Paket tidak ditemukan.' });
-    await auditService.writeAudit({
-      actorUserId: request.account.id, action: 'save_package', targetType: 'package', targetId: savedPackage.id, ipAddress: readVisitorIp(request)
-    }).catch(() => {});
+    if (!savedPackage) return response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Paketnya nggak ketemu.' });
+    await writeAudit(request, 'save_package', 'package', savedPackage.id);
     response.json({ success: true, package: savedPackage });
   } catch (error) {
     next(error);
   }
 });
 
-// ---------- Webhook Meldapay (body mentah untuk cek X-Signature) ----------
-webhookRouter.post('/webhooks/meldapay', express.raw({ type: () => true, limit: '64kb' }), async (request, response) => {
+router.post('/panel/api/premium/payment-settings', apiNeedsOwner, async (request, response, next) => {
+  try {
+    const settingsInput = request.body || {};
+    const settingsProblem = premiumService.readPaymentSettingsProblem(settingsInput);
+    if (settingsProblem) return response.status(400).json({ success: false, error: 'BAD_SETTINGS', message: settingsProblem });
+    await premiumService.savePaymentSettings(settingsInput);
+    await writeAudit(request, 'save_payment_settings', 'settings', null);
+    response.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/panel/api/premium/qris-manual', apiNeedsOwner, async (request, response, next) => {
+  try {
+    sendImage(response, await premiumService.readQrisManualImage());
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/panel/api/premium/qris-manual', apiNeedsOwner, async (request, response, next) => {
+  try {
+    const image = readImageDataUrl(request.body && request.body.image);
+    if (image.problem) return response.status(400).json({ success: false, error: 'BAD_IMAGE', message: image.problem });
+    await premiumService.saveQrisManualImage(image);
+    await writeAudit(request, 'save_qris_manual', 'settings', null);
+    response.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/panel/api/premium/qris-manual', apiNeedsOwner, async (request, response, next) => {
+  try {
+    await premiumService.deleteQrisManualImage();
+    await writeAudit(request, 'delete_qris_manual', 'settings', null);
+    response.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/panel/api/premium/orders/:orderId/proof', apiNeedsOwner, async (request, response, next) => {
+  try {
+    sendImage(response, await premiumService.readOrderProof(request.params.orderId));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/panel/api/premium/orders/:orderId/approve', apiNeedsOwner, async (request, response, next) => {
+  try {
+    const approved = await premiumService.markOrderPaid(String(request.params.orderId).slice(0, 40), null, request.account.id);
+    if (!approved) return response.status(400).json({ success: false, error: 'ORDER_CLOSED', message: 'Pesanan ini udah diproses sebelumnya.' });
+    await writeAudit(request, 'approve_order', 'order', request.params.orderId);
+    response.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/panel/api/premium/orders/:orderId/reject', apiNeedsOwner, async (request, response, next) => {
+  try {
+    const rejected = await premiumService.rejectOrder(String(request.params.orderId).slice(0, 40), request.body && request.body.reason, request.account.id);
+    if (!rejected) return response.status(400).json({ success: false, error: 'ORDER_CLOSED', message: 'Pesanan ini lagi nggak nunggu dicek.' });
+    await writeAudit(request, 'reject_order', 'order', request.params.orderId);
+    response.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ---------- Webhook QRIS otomatis (body mentah untuk cek X-Signature) ----------
+webhookRouter.post('/webhooks/payment', express.raw({ type: () => true, limit: '64kb' }), async (request, response) => {
   if (!meldapayService.isValidWebhookSignature(request.body, request.get('x-signature'))) {
     return response.status(401).send('Invalid signature');
   }
@@ -152,17 +257,13 @@ webhookRouter.post('/webhooks/meldapay', express.raw({ type: () => true, limit: 
   try {
     const webhookData = webhookPayload.data || {};
     if (webhookPayload.event === 'deposit.paid' && webhookData.invoice_id) {
-      const [invoiceRow] = await query('SELECT amount FROM meldapay_invoices WHERE invoice_id = $1', [String(webhookData.invoice_id).slice(0, 80)]);
-      // Tagihan dari aplikasi lain (bukan dari web ini) diabaikan; nominal harus sama.
-      if (invoiceRow && Number(webhookData.amount) === invoiceRow.amount) {
-        await premiumService.markInvoicePaid(String(webhookData.invoice_id), webhookData.net_amount);
-      }
+      await premiumService.markGatewayInvoicePaid(webhookData.invoice_id, webhookData.amount, webhookData.net_amount);
     }
     response.sendStatus(200);
   } catch (error) {
-    console.error('Webhook Meldapay gagal diproses:', { code: (error && error.code) || null });
+    console.error('Webhook pembayaran gagal diproses:', { code: (error && error.code) || null });
     response.sendStatus(500);
   }
 });
 
-module.exports = { router, webhookRouter };
+module.exports = { router, webhookRouter, LARGE_BODY_PATHS };

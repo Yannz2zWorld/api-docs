@@ -1,13 +1,23 @@
 'use strict';
-// Halaman Premium: status, pilih paket, bayar QRIS Meldapay, cek pembayaran otomatis.
+// Halaman Premium: pilih paket, pilih cara bayar, lalu bayar.
+// QRIS otomatis dicek sendiri; QRIS manual, GoPay, dan DANA pakai upload bukti bayar.
 (async function () {
   const account = await YannApi.setupTopbar();
   if (!account) return location.assign('/?next=/premium');
   YannApi.startPresence();
 
   const findPart = (partName) => document.querySelector(`[data-part="${partName}"]`);
-  const STATUS_NAMES = { pending: 'Menunggu bayar', paid: 'Lunas', expired: 'Kedaluwarsa' };
-  const STATUS_BADGES = { pending: 'accent', paid: 'good', expired: 'danger' };
+  const METHOD_NAMES = { qris_auto: 'QRIS otomatis', qris_manual: 'QRIS manual', gopay: 'GoPay', dana: 'DANA' };
+  const METHOD_NOTES = {
+    qris_auto: 'Scan, bayar, beres. Langsung aktif.',
+    qris_manual: 'Scan QRIS, lalu kirim bukti bayarnya.',
+    gopay: 'Transfer ke GoPay, lalu kirim buktinya.',
+    dana: 'Transfer ke DANA, lalu kirim buktinya.'
+  };
+  const STATUS_NAMES = { pending: 'Belum dibayar', checking: 'Lagi dicek', paid: 'Lunas', rejected: 'Ditolak', expired: 'Kedaluwarsa' };
+  const STATUS_BADGES = { pending: 'accent', checking: 'accent', paid: 'good', rejected: 'danger', expired: 'danger' };
+  let availableMethods = [];
+  let chosenPackageId = '';
   let checkTimer = null;
   let countdownTimer = null;
 
@@ -16,36 +26,9 @@
   }
 
   function premiumText(premium) {
-    if (premium.isOwner) return 'Kamu developer: semua endpoint Premium terbuka.';
-    if (premium.isPremium) return `Premium aktif sampai ${YannApi.formatTime(premium.expiresAt)}.`;
-    return 'Kamu belum Premium.';
-  }
-
-  function renderPackages(packages, paymentReady) {
-    const packageContainer = findPart('packages');
-    if (!paymentReady) {
-      packageContainer.innerHTML = '<div class="empty">Pembayaran belum diatur developer.</div>';
-      return;
-    }
-    packageContainer.innerHTML = packages.length
-      ? packages.map((premiumPackage) => `
-          <div class="tile package-card">
-            <div class="list-title">${YannApi.escapeText(premiumPackage.name)}</div>
-            <div class="package-price">${formatRupiah(premiumPackage.price)}</div>
-            <div class="muted small-text">${premiumPackage.durationDays} hari</div>
-            <button type="button" class="button small" data-package-id="${premiumPackage.id}">Beli</button>
-          </div>`).join('')
-      : '<div class="empty">Belum ada paket.</div>';
-  }
-
-  function renderHistory(invoices) {
-    findPart('history').innerHTML = invoices.length
-      ? invoices.map((invoice) => `
-          <div class="activity">
-            <span><b>${YannApi.escapeText(invoice.packageName)}</b> · ${formatRupiah(invoice.total)}<br><span class="muted small-text">${YannApi.formatTime(invoice.createdAt)}</span></span>
-            <span>${invoice.status === 'pending' ? `<button type="button" class="link-button" data-open-invoice="${YannApi.escapeText(invoice.invoiceId)}">Bayar</button> ` : ''}<span class="badge ${STATUS_BADGES[invoice.status]}">${STATUS_NAMES[invoice.status]}</span></span>
-          </div>`).join('')
-      : '<div class="empty">Belum ada tagihan.</div>';
+    if (premium.isOwner) return 'Kamu developer, semua endpoint Premium udah kebuka.';
+    if (premium.isPremium) return `Premium kamu aktif sampai ${YannApi.formatTime(premium.expiresAt)}.`;
+    return 'Kamu belum Premium. Pilih paket di bawah buat buka endpoint Premium.';
   }
 
   function stopTimers() {
@@ -53,93 +36,211 @@
     clearInterval(countdownTimer);
   }
 
-  function renderInvoice(invoice) {
-    const invoiceSection = findPart('invoice');
-    invoiceSection.hidden = false;
-    stopTimers();
-    if (invoice.status === 'paid') {
-      invoiceSection.innerHTML = `<div class="qris-box"><div class="status-code">✓</div><h2 class="section-title">Pembayaran berhasil</h2><p class="muted">${YannApi.escapeText(invoice.packageName)} aktif. Terima kasih!</p></div>`;
+  function renderPackages(packages) {
+    const packageContainer = findPart('packages');
+    if (!availableMethods.length) {
+      packageContainer.innerHTML = '<div class="empty">Pembayaran belum dibuka. Cek lagi nanti ya.</div>';
       return;
     }
-    if (invoice.status === 'expired') {
-      invoiceSection.innerHTML = '<div class="qris-box"><h2 class="section-title">Tagihan kedaluwarsa</h2><p class="muted">Pilih paket lagi untuk membuat tagihan baru.</p></div>';
-      return;
-    }
-    invoiceSection.innerHTML = `
-      <div class="qris-box">
-        <h2 class="section-title">Scan QRIS untuk bayar</h2>
-        <div class="muted small-text">${YannApi.escapeText(invoice.packageName)} · ${invoice.durationDays} hari</div>
-        ${invoice.qrString ? `<img class="qris-image" src="/account/premium/invoices/${encodeURIComponent(invoice.invoiceId)}/qr.svg" alt="QRIS" width="260" height="260">` : '<div class="muted">QR belum tersedia. Coba buat tagihan lagi.</div>'}
-        <div class="total-amount">${formatRupiah(invoice.total)}</div>
-        ${invoice.fee ? `<div class="muted small-text">Harga ${formatRupiah(invoice.amount)} + biaya ${formatRupiah(invoice.fee)}</div>` : ''}
-        <div class="small-text" data-part="countdown"></div>
-        <div class="row">
-          <button type="button" class="button small" data-action="check-invoice">Cek pembayaran</button>
-        </div>
-        <div class="muted small-text">Scan pakai e-wallet atau m-banking. Status dicek otomatis.</div>
+    packageContainer.innerHTML = packages.length
+      ? packages.map((premiumPackage) => `
+          <div class="tile package-card${premiumPackage.id === chosenPackageId ? ' chosen' : ''}">
+            <div class="list-title">${YannApi.escapeText(premiumPackage.name)}</div>
+            <div class="package-price">${formatRupiah(premiumPackage.price)}</div>
+            <div class="muted small-text">${premiumPackage.durationDays} hari</div>
+            <button type="button" class="button small" data-package-id="${premiumPackage.id}">Pilih</button>
+          </div>`).join('')
+      : '<div class="empty">Paketnya belum ada.</div>';
+  }
+
+  function showMethodPicker(packageId) {
+    chosenPackageId = packageId;
+    document.querySelectorAll('.package-card').forEach((packageCard) => {
+      packageCard.classList.toggle('chosen', packageCard.querySelector('[data-package-id]').dataset.packageId === packageId);
+    });
+    const methodContainer = findPart('methods');
+    methodContainer.innerHTML = `
+      <div class="info-label">Mau bayar pakai apa?</div>
+      <div class="method-grid">
+        ${availableMethods.map((method) => `
+          <button type="button" class="tile method-option" data-method="${method}">
+            <b>${METHOD_NAMES[method]}</b>
+            <span class="muted small-text">${METHOD_NOTES[method]}</span>
+          </button>`).join('')}
       </div>`;
-    invoiceSection.dataset.invoiceId = invoice.invoiceId;
+    methodContainer.hidden = false;
+    methodContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function renderHistory(orders) {
+    findPart('history').innerHTML = orders.length
+      ? orders.map((order) => `
+          <div class="activity">
+            <span><b>${YannApi.escapeText(order.packageName)}</b> · ${METHOD_NAMES[order.method]} · ${formatRupiah(order.total)}<br><span class="muted small-text">${YannApi.formatTime(order.createdAt)}</span></span>
+            <span>${['pending', 'rejected'].includes(order.status) ? `<button type="button" class="link-button" data-open-order="${YannApi.escapeText(order.orderId)}">Buka</button> ` : ''}<span class="badge ${STATUS_BADGES[order.status]}">${STATUS_NAMES[order.status]}</span></span>
+          </div>`).join('')
+      : '<div class="empty">Belum ada pesanan.</div>';
+  }
+
+  function proofForm() {
+    return `
+      <form class="proof-form" data-part="proof-form">
+        <label class="field">Bukti bayar (screenshot)
+          <input class="input" type="file" name="proof" accept="image/jpeg,image/png,image/webp" required>
+        </label>
+        <button type="submit" class="button">Kirim bukti</button>
+      </form>`;
+  }
+
+  function paymentTargetHtml(order) {
+    if (order.method === 'qris_auto') {
+      return order.hasQrCode
+        ? `<img class="qris-image" src="/account/premium/orders/${encodeURIComponent(order.orderId)}/qr.svg" alt="QRIS" width="260" height="260">`
+        : '<div class="muted">QR-nya belum ada. Coba bikin pesanan lagi.</div>';
+    }
+    if (order.method === 'qris_manual') {
+      return `<img class="qris-image" src="/account/premium/qris-manual?v=${order.target.qrisVersion}" alt="QRIS" width="260" height="260">`;
+    }
+    return `
+      <div class="transfer-target">
+        <div class="info-label">${METHOD_NAMES[order.method]}</div>
+        <div class="key-text transfer-number">${YannApi.escapeText(order.target.number)}</div>
+        ${order.target.name ? `<div class="muted small-text">a.n. ${YannApi.escapeText(order.target.name)}</div>` : ''}
+        <button type="button" class="button small secondary" data-copy="${YannApi.escapeText(order.target.number)}">Salin nomor</button>
+      </div>`;
+  }
+
+  function renderOrder(order) {
+    const orderSection = findPart('order');
+    orderSection.hidden = false;
+    orderSection.dataset.orderId = order.orderId;
+    stopTimers();
+    if (order.status === 'paid') {
+      orderSection.innerHTML = `<div class="qris-box"><div class="status-code">✓</div><h2 class="section-title">Pembayaran masuk!</h2><p class="muted">${YannApi.escapeText(order.packageName)} udah aktif. Makasih ya.</p></div>`;
+      return;
+    }
+    if (order.status === 'expired') {
+      orderSection.innerHTML = '<div class="qris-box"><h2 class="section-title">Pesanannya kedaluwarsa</h2><p class="muted">Santai, tinggal pilih paket lagi buat bikin pesanan baru.</p></div>';
+      return;
+    }
+    if (order.status === 'checking') {
+      orderSection.innerHTML = '<div class="qris-box"><h2 class="section-title">Bukti udah dikirim</h2><p class="muted">Tunggu bentar ya, lagi dicek. Kalau udah diterima, Premium langsung aktif.</p></div>';
+      checkTimer = setInterval(() => { if (document.visibilityState === 'visible') checkOrder(order.orderId, false); }, 15000);
+      return;
+    }
+    const isAutomatic = order.method === 'qris_auto';
+    orderSection.innerHTML = `
+      <div class="qris-box">
+        <h2 class="section-title">${isAutomatic ? 'Scan QRIS buat bayar' : `Bayar lewat ${METHOD_NAMES[order.method]}`}</h2>
+        <div class="muted small-text">${YannApi.escapeText(order.packageName)} · ${order.durationDays} hari · kode ${YannApi.escapeText(order.orderId)}</div>
+        ${order.status === 'rejected' ? `<div class="message error">Buktinya ditolak: ${YannApi.escapeText(order.rejectReason)}. Kirim ulang yang benar ya.</div>` : ''}
+        ${paymentTargetHtml(order)}
+        <div class="total-amount">${formatRupiah(order.total)}</div>
+        ${order.fee ? `<div class="muted small-text">Harga ${formatRupiah(order.amount)} + biaya ${formatRupiah(order.fee)}</div>` : ''}
+        ${isAutomatic ? '' : '<div class="muted small-text">Transfer pas sesuai nominal di atas, biar gampang dicek.</div>'}
+        <div class="small-text" data-part="countdown"></div>
+        ${isAutomatic
+          ? '<div class="row"><button type="button" class="button small" data-action="check-order">Udah bayar? Cek di sini</button></div><div class="muted small-text">Statusnya juga dicek sendiri tiap beberapa detik.</div>'
+          : proofForm()}
+      </div>`;
     function refreshCountdown() {
       const countdownElement = findPart('countdown');
-      if (!countdownElement || !invoice.expiredAt) return;
-      const secondsLeft = Math.max(0, Math.round((new Date(invoice.expiredAt).getTime() - Date.now()) / 1000));
-      countdownElement.textContent = secondsLeft > 0 ? `Berlaku ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}` : 'Waktu habis';
+      if (!countdownElement || !order.expiredAt) return;
+      const secondsLeft = Math.max(0, Math.round((new Date(order.expiredAt).getTime() - Date.now()) / 1000));
+      const hoursLeft = Math.floor(secondsLeft / 3600);
+      const minutesLeft = Math.floor((secondsLeft % 3600) / 60);
+      countdownElement.textContent = secondsLeft <= 0
+        ? 'Waktunya habis'
+        : `Sisa waktu ${hoursLeft ? hoursLeft + ':' + String(minutesLeft).padStart(2, '0') : minutesLeft}:${String(secondsLeft % 60).padStart(2, '0')}`;
     }
     refreshCountdown();
     countdownTimer = setInterval(refreshCountdown, 1000);
-    checkTimer = setInterval(() => { if (document.visibilityState === 'visible') checkInvoice(invoice.invoiceId, false); }, 5000);
-    invoiceSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (isAutomatic) checkTimer = setInterval(() => { if (document.visibilityState === 'visible') checkOrder(order.orderId, false); }, 5000);
+    orderSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  async function checkInvoice(invoiceId, showWaiting) {
-    const checkResult = await YannApi.request('/account/premium/invoices/' + encodeURIComponent(invoiceId));
-    if (!checkResult.ok) return YannApi.showToast(checkResult.data.message || 'Gagal cek pembayaran.');
-    const invoice = checkResult.data.invoice;
-    if (invoice.status !== 'pending') {
-      renderInvoice(invoice);
+  async function checkOrder(orderId, showWaiting) {
+    const checkResult = await YannApi.request('/account/premium/orders/' + encodeURIComponent(orderId));
+    if (!checkResult.ok) return YannApi.showToast(checkResult.data.message || 'Gagal ngecek pesanan.');
+    const order = checkResult.data.order;
+    if (order.status === 'pending' && showWaiting) return YannApi.showToast('Belum masuk nih. Tunggu sebentar lagi ya.');
+    if (order.status !== 'pending' && order.status !== 'checking') {
+      renderOrder(order);
       findPart('premium-state').textContent = premiumText(checkResult.data.premium);
       loadPage(false);
-    } else if (showWaiting) {
-      YannApi.showToast('Belum dibayar.');
     }
   }
 
-  async function loadPage(openPending) {
+  async function loadPage(openLatest) {
     const premiumResult = await YannApi.request('/account/premium');
     if (!premiumResult.ok) {
-      findPart('premium-state').textContent = premiumResult.data.message || 'Gagal memuat.';
+      findPart('premium-state').textContent = premiumResult.data.message || 'Gagal ngambil data. Coba refresh.';
       return;
     }
     const premiumData = premiumResult.data;
+    availableMethods = premiumData.methods;
     findPart('premium-state').textContent = premiumText(premiumData.premium);
-    findPart('sandbox-note').hidden = !premiumData.sandbox;
-    renderPackages(premiumData.packages, premiumData.paymentReady);
-    renderHistory(premiumData.invoices);
-    if (openPending) {
-      const pendingInvoice = premiumData.invoices.find((invoice) => invoice.status === 'pending' && (!invoice.expiredAt || new Date(invoice.expiredAt) > new Date()));
-      if (pendingInvoice) renderInvoice(pendingInvoice);
+    findPart('test-note').hidden = !premiumData.testMode;
+    renderPackages(premiumData.packages);
+    renderHistory(premiumData.orders);
+    if (openLatest) {
+      const openOrder = premiumData.orders.find((order) => ['pending', 'checking', 'rejected'].includes(order.status));
+      if (openOrder) openOrderById(openOrder.orderId);
     }
   }
 
+  async function openOrderById(orderId) {
+    const orderResult = await YannApi.request('/account/premium/orders/' + encodeURIComponent(orderId));
+    if (!orderResult.ok) return YannApi.showToast(orderResult.data.message || 'Pesanannya nggak kebuka.');
+    renderOrder(orderResult.data.order);
+  }
+
   document.addEventListener('click', async (clickEvent) => {
-    const buyButton = clickEvent.target.closest('[data-package-id]');
-    if (buyButton) {
-      buyButton.disabled = true;
-      const invoiceResult = await YannApi.request('/account/premium/invoices', { method: 'POST', body: { packageId: buyButton.dataset.packageId } });
-      buyButton.disabled = false;
-      if (!invoiceResult.ok) return YannApi.showToast(invoiceResult.data.message || 'Tagihan gagal dibuat.');
-      renderInvoice(invoiceResult.data.invoice);
+    const packageButton = clickEvent.target.closest('[data-package-id]');
+    if (packageButton) return showMethodPicker(packageButton.dataset.packageId);
+
+    const methodButton = clickEvent.target.closest('[data-method]');
+    if (methodButton) {
+      methodButton.disabled = true;
+      const orderResult = await YannApi.request('/account/premium/orders', { method: 'POST', body: { packageId: chosenPackageId, method: methodButton.dataset.method } });
+      methodButton.disabled = false;
+      if (!orderResult.ok) return YannApi.showToast(orderResult.data.message || 'Pesanannya gagal dibuat.');
+      findPart('methods').hidden = true;
+      renderOrder(orderResult.data.order);
       return loadPage(false);
     }
-    const openButton = clickEvent.target.closest('[data-open-invoice]');
-    if (openButton) return checkInvoice(openButton.dataset.openInvoice, false).then(async () => {
-      const premiumResult = await YannApi.request('/account/premium');
-      const invoice = premiumResult.ok && premiumResult.data.invoices.find((item) => item.invoiceId === openButton.dataset.openInvoice);
-      if (invoice) renderInvoice(invoice);
-    });
-    if (clickEvent.target.closest('[data-action="check-invoice"]')) {
-      checkInvoice(findPart('invoice').dataset.invoiceId, true);
+
+    const openButton = clickEvent.target.closest('[data-open-order]');
+    if (openButton) return openOrderById(openButton.dataset.openOrder);
+
+    const copyButton = clickEvent.target.closest('[data-copy]');
+    if (copyButton) {
+      await navigator.clipboard.writeText(copyButton.dataset.copy).catch(() => {});
+      return YannApi.showToast('Nomornya udah disalin.');
     }
+
+    if (clickEvent.target.closest('[data-action="check-order"]')) checkOrder(findPart('order').dataset.orderId, true);
+  });
+
+  document.addEventListener('submit', async (submitEvent) => {
+    if (!submitEvent.target.matches('[data-part="proof-form"]')) return;
+    submitEvent.preventDefault();
+    const submitButton = submitEvent.target.querySelector('button[type="submit"]');
+    let imageDataUrl;
+    try {
+      imageDataUrl = await YannApi.readImageForUpload(submitEvent.target.elements.proof.files[0]);
+    } catch (error) {
+      return YannApi.showToast(error.message);
+    }
+    submitButton.disabled = true;
+    submitButton.textContent = 'Lagi ngirim…';
+    const orderId = findPart('order').dataset.orderId;
+    const proofResult = await YannApi.request(`/account/premium/orders/${encodeURIComponent(orderId)}/proof`, { method: 'POST', body: { image: imageDataUrl } });
+    submitButton.disabled = false;
+    submitButton.textContent = 'Kirim bukti';
+    if (!proofResult.ok) return YannApi.showToast(proofResult.data.message || 'Buktinya gagal dikirim. Coba lagi.');
+    renderOrder(proofResult.data.order);
+    loadPage(false);
   });
 
   loadPage(true);

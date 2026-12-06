@@ -52,11 +52,13 @@ app.use((request, response, next) => {
   next();
 });
 
-// Webhook Meldapay dipasang sebelum parser JSON karena butuh body mentah.
+// Webhook pembayaran dipasang sebelum parser JSON karena butuh body mentah.
 const premiumRoutes = require('./routes/premium');
 app.use(premiumRoutes.webhookRouter);
 
-app.use(express.json({ limit: '100kb' }));
+const normalJsonParser = express.json({ limit: '100kb' });
+const imageJsonParser = express.json({ limit: '2mb' });
+app.use((request, response, next) => (premiumRoutes.LARGE_BODY_PATHS.test(request.path) ? imageJsonParser : normalJsonParser)(request, response, next));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 
 // ---------- Batas request ----------
@@ -83,7 +85,7 @@ app.use(['/auth', '/account', '/panel'], (request, response, next) => {
   const requestOrigin = request.get('origin');
   const ownOrigin = `${request.protocol}://${request.get('host')}`;
   if ((requestOrigin && requestOrigin !== ownOrigin) || request.get('sec-fetch-site') === 'cross-site') {
-    return response.status(403).json({ success: false, error: 'CSRF_BLOCKED', message: 'Origin ini tidak diizinkan.' });
+    return response.status(403).json({ success: false, error: 'CSRF_BLOCKED', message: 'Request dari situs ini nggak diizinkan.' });
   }
   next();
 });
@@ -126,7 +128,7 @@ app.get('/health/database', async (request, response) => {
 });
 
 // ---------- Maintenance: semua ditutup kecuali developer ----------
-const OPEN_DURING_MAINTENANCE = new Set(['/', '/webhooks/meldapay', '/auth/config', '/auth/logout', '/auth/google', '/auth/google/callback', '/account/announcement', '/account/visitor', '/health', '/health/database']);
+const OPEN_DURING_MAINTENANCE = new Set(['/', '/webhooks/payment', '/auth/config', '/auth/logout', '/auth/google', '/auth/google/callback', '/account/announcement', '/account/visitor', '/health', '/health/database']);
 app.use(async (request, response, next) => {
   if (request.path.startsWith('/assets/') || OPEN_DURING_MAINTENANCE.has(request.path)) return next();
   let maintenanceState;
@@ -196,19 +198,19 @@ app.get(['/api', '/owner', '/developer', '/owner-login', '/developer-login'], (r
 // ---------- 404 dan error ----------
 app.use((request, response) => {
   if (request.path.startsWith('/api/') || request.path.startsWith('/panel/api/') || request.path.startsWith('/account/')) {
-    return response.status(404).json({ status: false, creator: settings.creatorName, message: 'Endpoint tidak ditemukan.' });
+    return response.status(404).json({ status: false, creator: settings.creatorName, message: 'Endpoint-nya nggak ada.' });
   }
   sendPage(response, '404', 404);
 });
 
 app.use((error, request, response, next) => {
   if (response.headersSent) return next(error);
-  if (error && error.type === 'entity.too.large') return response.status(413).json({ success: false, error: 'BODY_TOO_LARGE', message: 'Data yang dikirim terlalu besar.' });
-  if (error && error.type === 'entity.parse.failed') return response.status(400).json({ success: false, error: 'BAD_JSON', message: 'Format JSON tidak valid.' });
+  if (error && error.type === 'entity.too.large') return response.status(413).json({ success: false, error: 'BODY_TOO_LARGE', message: 'Data yang dikirim kegedean.' });
+  if (error && error.type === 'entity.parse.failed') return response.status(400).json({ success: false, error: 'BAD_JSON', message: 'Format JSON-nya salah.' });
   if (error && error.isDatabaseError) {
     const databaseError = classifyDatabaseError(error);
     console.error('Database gagal:', { path: request.path, error: databaseError.error, code: databaseError.code });
-    return response.status(503).json({ success: false, error: databaseError.error, message: 'Layanan lagi tidak tersedia. Coba lagi sebentar ya.' });
+    return response.status(503).json({ success: false, error: databaseError.error, message: 'Layanannya lagi nggak bisa dipakai. Coba lagi bentar ya.' });
   }
   console.error('Server error:', { path: request.path, name: (error && error.name) || null, code: (error && error.code) || null });
   response.status(500).json({ success: false, error: 'INTERNAL_ERROR', message: 'Ada masalah di server. Coba lagi sebentar ya.' });

@@ -1,33 +1,55 @@
 'use strict';
-// Paket Premium: dibuat developer di Dev Panel, dibeli user lewat QRIS Meldapay.
-// Saat invoice lunas (webhook atau cek status), masa Premium user ditambah sesuai paket.
+// Paket Premium dan pesanannya.
+// Cara bayar: qris_auto (QRIS otomatis lewat gateway), qris_manual, gopay, dana.
+// Pembayaran manual: user upload bukti, developer klik Terima / Tolak di Dev Panel.
+const crypto = require('crypto');
 const { query } = require('../lib/db');
 const meldapayService = require('./meldapayService');
 const userService = require('./userService');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAXIMUM_PENDING_INVOICES = 3;
+const MAXIMUM_OPEN_ORDERS = 3;
+const MANUAL_ORDER_HOURS = 24;
+const PAYMENT_METHODS = ['qris_auto', 'qris_manual', 'gopay', 'dana'];
+const ORDER_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+class PremiumError extends Error {
+  constructor(statusCode, errorCode, publicMessage) {
+    super(publicMessage);
+    this.statusCode = statusCode;
+    this.errorCode = errorCode;
+  }
+}
+
+function makeOrderCode() {
+  let orderCode = 'YP';
+  for (const randomByte of crypto.randomBytes(10)) orderCode += ORDER_CODE_LETTERS[randomByte % ORDER_CODE_LETTERS.length];
+  return orderCode;
+}
 
 function describePackage(packageRow) {
   return { id: packageRow.id, name: packageRow.name, price: packageRow.price, durationDays: packageRow.duration_days, active: packageRow.active };
 }
 
-function describeInvoice(invoiceRow) {
+function describeOrder(orderRow) {
   return {
-    invoiceId: invoiceRow.invoice_id,
-    packageName: invoiceRow.package_name,
-    durationDays: invoiceRow.duration_days,
-    amount: invoiceRow.amount,
-    fee: invoiceRow.fee,
-    total: invoiceRow.total,
-    status: invoiceRow.status,
-    qrString: invoiceRow.qr_string,
-    expiredAt: invoiceRow.expired_at,
-    paidAt: invoiceRow.paid_at,
-    createdAt: invoiceRow.created_at
+    orderId: orderRow.id,
+    packageName: orderRow.package_name,
+    durationDays: orderRow.duration_days,
+    method: orderRow.method,
+    amount: orderRow.amount,
+    fee: orderRow.fee,
+    total: orderRow.total,
+    status: orderRow.status,
+    hasQrCode: Boolean(orderRow.qr_string),
+    rejectReason: orderRow.reject_reason || '',
+    expiredAt: orderRow.expired_at,
+    paidAt: orderRow.paid_at,
+    createdAt: orderRow.created_at
   };
 }
 
+// ---------- Status Premium ----------
 // Premium aktif: tier selain FREE/OWNER yang belum habis, atau developer.
 function readPremiumState(userRow) {
   if (userService.isOwnerEmail(userRow.email)) return { isPremium: true, expiresAt: null, isOwner: true };
@@ -41,12 +63,82 @@ async function readUserPremium(userId) {
   return userRow ? readPremiumState(userRow) : { isPremium: false, expiresAt: null, isOwner: false };
 }
 
+// ---------- Cara bayar ----------
+async function readPaymentSettings() {
+  const [settingsRow] = await query(
+    'SELECT payment_gopay_number, payment_gopay_name, payment_dana_number, payment_dana_name FROM server_settings WHERE id = 1'
+  );
+  const [qrisImageRow] = await query("SELECT updated_at FROM site_images WHERE name = 'qris_manual'");
+  return {
+    gopayNumber: (settingsRow && settingsRow.payment_gopay_number) || '',
+    gopayName: (settingsRow && settingsRow.payment_gopay_name) || '',
+    danaNumber: (settingsRow && settingsRow.payment_dana_number) || '',
+    danaName: (settingsRow && settingsRow.payment_dana_name) || '',
+    qrisManualUpdatedAt: qrisImageRow ? qrisImageRow.updated_at : null
+  };
+}
+
+// Cara bayar yang bisa dipilih user: hanya yang sudah diisi developer.
+function listAvailableMethods(paymentSettings) {
+  return PAYMENT_METHODS.filter((method) => {
+    if (method === 'qris_auto') return meldapayService.isConfigured();
+    if (method === 'qris_manual') return Boolean(paymentSettings.qrisManualUpdatedAt);
+    if (method === 'gopay') return Boolean(paymentSettings.gopayNumber);
+    return Boolean(paymentSettings.danaNumber);
+  });
+}
+
+// Tujuan transfer untuk pesanan manual (yang ditampilkan ke pembeli).
+function describePaymentTarget(method, paymentSettings) {
+  if (method === 'gopay') return { number: paymentSettings.gopayNumber, name: paymentSettings.gopayName };
+  if (method === 'dana') return { number: paymentSettings.danaNumber, name: paymentSettings.danaName };
+  if (method === 'qris_manual') return { qrisVersion: paymentSettings.qrisManualUpdatedAt ? new Date(paymentSettings.qrisManualUpdatedAt).getTime() : 0 };
+  return null;
+}
+
+function readPaymentSettingsProblem(settingsInput) {
+  for (const numberField of ['gopayNumber', 'danaNumber']) {
+    const numberText = String(settingsInput[numberField] || '').trim();
+    if (numberText && !/^0[0-9]{8,14}$/.test(numberText)) return 'Nomor GoPay/DANA harus angka, diawali 0 (contoh 081234567890).';
+  }
+  for (const nameField of ['gopayName', 'danaName']) {
+    if (String(settingsInput[nameField] || '').trim().length > 60) return 'Nama pemilik maksimal 60 huruf.';
+  }
+  return '';
+}
+
+async function savePaymentSettings(settingsInput) {
+  await query(
+    `UPDATE server_settings SET payment_gopay_number = NULLIF($1, ''), payment_gopay_name = NULLIF($2, ''),
+            payment_dana_number = NULLIF($3, ''), payment_dana_name = NULLIF($4, ''), updated_at = NOW()
+      WHERE id = 1`,
+    [
+      String(settingsInput.gopayNumber || '').trim(), String(settingsInput.gopayName || '').trim(),
+      String(settingsInput.danaNumber || '').trim(), String(settingsInput.danaName || '').trim()
+    ]
+  );
+}
+
+async function saveQrisManualImage(image) {
+  await query(
+    `INSERT INTO site_images (name, mime, size_bytes, data, updated_at) VALUES ('qris_manual', $1, $2, $3, NOW())
+     ON CONFLICT (name) DO UPDATE SET mime = EXCLUDED.mime, size_bytes = EXCLUDED.size_bytes, data = EXCLUDED.data, updated_at = NOW()`,
+    [image.mime, image.data.length, image.data]
+  );
+}
+
+async function deleteQrisManualImage() {
+  await query("DELETE FROM site_images WHERE name = 'qris_manual'");
+}
+
+async function readQrisManualImage() {
+  const [imageRow] = await query("SELECT mime, data FROM site_images WHERE name = 'qris_manual'");
+  return imageRow || null;
+}
+
 // ---------- Paket ----------
 async function listPackages(includeInactive = false) {
-  const packageRows = await query(
-    `SELECT * FROM premium_packages WHERE $1 OR active ORDER BY active DESC, price ASC`,
-    [includeInactive]
-  );
+  const packageRows = await query('SELECT * FROM premium_packages WHERE $1 OR active ORDER BY active DESC, price ASC', [includeInactive]);
   return packageRows.map(describePackage);
 }
 
@@ -54,9 +146,9 @@ function readPackageProblem(packageInput) {
   const packageName = String(packageInput.name || '').trim();
   const price = Number(packageInput.price);
   const durationDays = Number(packageInput.durationDays);
-  if (packageName.length < 2 || packageName.length > 40) return 'Nama paket 2–40 karakter.';
-  if (!Number.isInteger(price) || price < 1000 || price > 10000000) return 'Harga harus angka bulat, minimal Rp1.000.';
-  if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650) return 'Durasi 1–3650 hari.';
+  if (packageName.length < 2 || packageName.length > 40) return 'Nama paket 2–40 huruf.';
+  if (!Number.isInteger(price) || price < 1000 || price > 10000000) return 'Harga minimal Rp1.000, tanpa titik atau koma.';
+  if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650) return 'Durasi 1 sampai 3650 hari.';
   return '';
 }
 
@@ -78,109 +170,177 @@ async function savePackage(packageInput) {
   return describePackage(packageRow);
 }
 
-// ---------- Invoice ----------
-class PremiumError extends Error {
-  constructor(statusCode, errorCode, publicMessage) {
-    super(publicMessage);
-    this.statusCode = statusCode;
-    this.errorCode = errorCode;
-  }
-}
-
-async function createInvoiceForUser(userId, packageId) {
-  if (!meldapayService.isConfigured()) throw new PremiumError(503, 'PAYMENT_NOT_READY', 'Pembayaran belum diatur. Hubungi developer.');
-  if (!UUID_PATTERN.test(String(packageId || ''))) throw new PremiumError(400, 'BAD_PACKAGE', 'Paket tidak valid.');
+// ---------- Pesanan ----------
+async function createOrder(userId, packageId, method) {
+  if (!PAYMENT_METHODS.includes(method)) throw new PremiumError(400, 'BAD_METHOD', 'Pilih cara bayarnya dulu.');
+  if (!UUID_PATTERN.test(String(packageId || ''))) throw new PremiumError(400, 'BAD_PACKAGE', 'Paketnya nggak ketemu.');
+  const paymentSettings = await readPaymentSettings();
+  if (!listAvailableMethods(paymentSettings).includes(method)) throw new PremiumError(400, 'METHOD_OFF', 'Cara bayar ini lagi nggak tersedia.');
   const [packageRow] = await query('SELECT * FROM premium_packages WHERE id = $1 AND active', [packageId]);
-  if (!packageRow) throw new PremiumError(404, 'PACKAGE_NOT_FOUND', 'Paket tidak ditemukan.');
-  const [pendingRow] = await query(
-    `SELECT count(*)::int AS pending_count FROM meldapay_invoices
-      WHERE user_id = $1 AND status = 'pending' AND (expired_at IS NULL OR expired_at > NOW())`,
+  if (!packageRow) throw new PremiumError(404, 'PACKAGE_NOT_FOUND', 'Paketnya nggak ketemu.');
+  const [openRow] = await query(
+    `SELECT count(*)::int AS open_count FROM premium_orders
+      WHERE user_id = $1 AND status IN ('pending', 'checking') AND (expired_at IS NULL OR expired_at > NOW())`,
     [userId]
   );
-  if (pendingRow.pending_count >= MAXIMUM_PENDING_INVOICES) {
-    throw new PremiumError(429, 'TOO_MANY_PENDING', 'Masih ada tagihan yang belum dibayar. Bayar atau tunggu kedaluwarsa dulu.');
+  if (openRow.open_count >= MAXIMUM_OPEN_ORDERS) {
+    throw new PremiumError(429, 'TOO_MANY_OPEN', 'Kamu masih punya pesanan yang belum beres. Selesaikan atau tunggu kedaluwarsa dulu ya.');
   }
-  const invoice = await meldapayService.createInvoice(packageRow.price);
-  const [invoiceRow] = await query(
-    `INSERT INTO meldapay_invoices (invoice_id, user_id, package_id, package_name, duration_days, amount, fee, total, net_amount,
-            qr_string, qris_image, payment_link, expired_at)
+
+  const orderValues = {
+    orderId: makeOrderCode(), amount: packageRow.price, fee: 0, total: packageRow.price, netAmount: null,
+    gatewayInvoiceId: null, qrString: null, expiredAt: new Date(Date.now() + MANUAL_ORDER_HOURS * 3600 * 1000).toISOString()
+  };
+  if (method === 'qris_auto') {
+    const gatewayInvoice = await meldapayService.createInvoice(packageRow.price);
+    orderValues.amount = Number(gatewayInvoice.amount) || packageRow.price;
+    orderValues.fee = Number(gatewayInvoice.fee) || 0;
+    orderValues.total = Number(gatewayInvoice.total) || packageRow.price;
+    orderValues.netAmount = Number.isFinite(Number(gatewayInvoice.net_amount)) ? Number(gatewayInvoice.net_amount) : null;
+    orderValues.gatewayInvoiceId = String(gatewayInvoice.invoice_id);
+    orderValues.qrString = gatewayInvoice.qr_string || null;
+    orderValues.expiredAt = gatewayInvoice.expired_at || null;
+  }
+  const [orderRow] = await query(
+    `INSERT INTO premium_orders (id, user_id, package_id, package_name, duration_days, method, amount, fee, total, net_amount,
+            gateway_invoice_id, qr_string, expired_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
     [
-      String(invoice.invoice_id), userId, packageRow.id, packageRow.name, packageRow.duration_days,
-      Number(invoice.amount) || packageRow.price, Number(invoice.fee) || 0, Number(invoice.total) || packageRow.price,
-      Number.isFinite(Number(invoice.net_amount)) ? Number(invoice.net_amount) : null,
-      invoice.qr_string || null, invoice.qris_image || null, invoice.payment_link || null, invoice.expired_at || null
+      orderValues.orderId, userId, packageRow.id, packageRow.name, packageRow.duration_days, method,
+      orderValues.amount, orderValues.fee, orderValues.total, orderValues.netAmount,
+      orderValues.gatewayInvoiceId, orderValues.qrString, orderValues.expiredAt
     ]
   );
-  return describeInvoice(invoiceRow);
+  return describeOrder(orderRow);
 }
 
-// Tandai lunas dan tambah masa Premium. Satu perintah SQL: aman kalau webhook datang berkali-kali.
-async function markInvoicePaid(invoiceId, netAmount) {
+// Tandai lunas dan tambah masa Premium. Satu perintah SQL: aman kalau dipanggil berkali-kali.
+async function markOrderPaid(orderId, netAmount, reviewerId = null) {
   const updatedRows = await query(
-    `WITH paid_invoice AS (
-       UPDATE meldapay_invoices SET status = 'paid', paid_at = NOW(), net_amount = COALESCE($2, net_amount)
-        WHERE invoice_id = $1 AND status <> 'paid'
+    `WITH paid_order AS (
+       UPDATE premium_orders SET status = 'paid', paid_at = NOW(), net_amount = COALESCE($2, net_amount, amount), reviewed_by = $3
+        WHERE id = $1 AND status IN ('pending', 'checking', 'expired')
         RETURNING user_id, duration_days
      )
      UPDATE users SET
             tier = CASE WHEN users.tier = 'OWNER' THEN users.tier ELSE 'PREMIUM' END,
             tier_expires_at = GREATEST(NOW(), COALESCE(CASE WHEN users.tier NOT IN ('FREE', 'OWNER') THEN users.tier_expires_at END, NOW()))
-                              + make_interval(days => paid_invoice.duration_days),
+                              + make_interval(days => paid_order.duration_days),
             updated_at = NOW()
-       FROM paid_invoice WHERE users.id = paid_invoice.user_id
+       FROM paid_order WHERE users.id = paid_order.user_id
      RETURNING users.id`,
-    [invoiceId, Number.isFinite(Number(netAmount)) ? Number(netAmount) : null]
+    [orderId, netAmount !== null && netAmount !== undefined && Number.isFinite(Number(netAmount)) ? Number(netAmount) : null, reviewerId]
   );
   return updatedRows.length > 0;
 }
 
-// Status invoice milik user. Kalau masih pending, ditanyakan langsung ke Meldapay
-// (tetap jalan walau webhook belum diatur).
-async function readInvoiceForUser(userId, invoiceId) {
-  const [invoiceRow] = await query('SELECT * FROM meldapay_invoices WHERE invoice_id = $1 AND user_id = $2', [String(invoiceId).slice(0, 80), userId]);
-  if (!invoiceRow) return null;
-  if (invoiceRow.status === 'pending') {
+async function markGatewayInvoicePaid(gatewayInvoiceId, paidAmount, netAmount) {
+  const [orderRow] = await query('SELECT id, amount FROM premium_orders WHERE gateway_invoice_id = $1', [String(gatewayInvoiceId).slice(0, 80)]);
+  // Tagihan dari aplikasi lain diabaikan; nominal harus sama.
+  if (!orderRow || Number(paidAmount) !== orderRow.amount) return false;
+  return markOrderPaid(orderRow.id, netAmount);
+}
+
+async function readOrderRow(userId, orderId) {
+  const [orderRow] = await query('SELECT * FROM premium_orders WHERE id = $1 AND user_id = $2', [String(orderId).slice(0, 40), userId]);
+  return orderRow || null;
+}
+
+// Pesanan milik user. QRIS otomatis yang masih pending ditanyakan langsung ke gateway
+// (tetap jalan walau webhook belum diatur). Pesanan manual lewat batas waktu jadi expired.
+async function readOrderForUser(userId, orderId) {
+  const orderRow = await readOrderRow(userId, orderId);
+  if (!orderRow) return null;
+  if (orderRow.status === 'pending' && orderRow.method === 'qris_auto' && orderRow.gateway_invoice_id) {
     try {
-      const meldapayInvoice = await meldapayService.readInvoiceStatus(invoiceRow.invoice_id);
-      if (meldapayInvoice.status === 'paid' && Number(meldapayInvoice.amount) === invoiceRow.amount) {
-        await markInvoicePaid(invoiceRow.invoice_id, meldapayInvoice.net_amount);
-        invoiceRow.status = 'paid';
-      } else if (meldapayInvoice.status === 'expired') {
-        await query(`UPDATE meldapay_invoices SET status = 'expired' WHERE invoice_id = $1 AND status = 'pending'`, [invoiceRow.invoice_id]);
-        invoiceRow.status = 'expired';
+      const gatewayInvoice = await meldapayService.readInvoiceStatus(orderRow.gateway_invoice_id);
+      if (gatewayInvoice.status === 'paid' && Number(gatewayInvoice.amount) === orderRow.amount) {
+        await markOrderPaid(orderRow.id, gatewayInvoice.net_amount);
+        orderRow.status = 'paid';
+      } else if (gatewayInvoice.status === 'expired') {
+        orderRow.status = 'expired';
       }
     } catch (error) {
-      // Meldapay sedang tidak bisa dihubungi: tampilkan status yang tersimpan.
+      // Gateway lagi nggak bisa dihubungi: tampilkan status yang tersimpan.
     }
   }
-  return describeInvoice(invoiceRow);
+  if (orderRow.status === 'pending' && orderRow.expired_at && new Date(orderRow.expired_at) <= new Date()) orderRow.status = 'expired';
+  if (orderRow.status === 'expired') {
+    await query(`UPDATE premium_orders SET status = 'expired' WHERE id = $1 AND status = 'pending'`, [orderRow.id]);
+  }
+  const paymentSettings = await readPaymentSettings();
+  return { ...describeOrder(orderRow), target: describePaymentTarget(orderRow.method, paymentSettings) };
 }
 
-async function listUserInvoices(userId) {
-  const invoiceRows = await query('SELECT * FROM meldapay_invoices WHERE user_id = $1 ORDER BY created_at DESC LIMIT 10', [userId]);
-  return invoiceRows.map(describeInvoice);
+async function readOrderQrString(userId, orderId) {
+  const orderRow = await readOrderRow(userId, orderId);
+  return orderRow && orderRow.status === 'pending' ? orderRow.qr_string : null;
 }
 
-async function listRecentInvoices() {
-  const invoiceRows = await query(
-    `SELECT meldapay_invoices.*, users.email FROM meldapay_invoices JOIN users ON users.id = meldapay_invoices.user_id
-      ORDER BY meldapay_invoices.created_at DESC LIMIT 30`
+async function saveOrderProof(userId, orderId, image) {
+  const orderRow = await readOrderRow(userId, orderId);
+  if (!orderRow) throw new PremiumError(404, 'NOT_FOUND', 'Pesanannya nggak ketemu.');
+  if (orderRow.method === 'qris_auto') throw new PremiumError(400, 'NO_PROOF_NEEDED', 'QRIS otomatis nggak perlu bukti, statusnya dicek sendiri.');
+  if (orderRow.status !== 'pending' && orderRow.status !== 'rejected') throw new PremiumError(400, 'ORDER_CLOSED', 'Pesanan ini udah nggak bisa dikirimi bukti.');
+  if (orderRow.status === 'pending' && orderRow.expired_at && new Date(orderRow.expired_at) <= new Date()) {
+    throw new PremiumError(400, 'ORDER_EXPIRED', 'Pesanannya udah kedaluwarsa. Bikin pesanan baru ya.');
+  }
+  await query(
+    `INSERT INTO premium_order_proofs (order_id, mime, size_bytes, data) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (order_id) DO UPDATE SET mime = EXCLUDED.mime, size_bytes = EXCLUDED.size_bytes, data = EXCLUDED.data, created_at = NOW()`,
+    [orderRow.id, image.mime, image.data.length, image.data]
   );
-  return invoiceRows.map((invoiceRow) => ({ ...describeInvoice(invoiceRow), email: invoiceRow.email, netAmount: invoiceRow.net_amount }));
+  await query(`UPDATE premium_orders SET status = 'checking', reject_reason = NULL WHERE id = $1`, [orderRow.id]);
+}
+
+async function readOrderProof(orderId) {
+  const [proofRow] = await query('SELECT mime, data FROM premium_order_proofs WHERE order_id = $1', [String(orderId).slice(0, 40)]);
+  return proofRow || null;
+}
+
+async function rejectOrder(orderId, rejectReason, reviewerId) {
+  const updatedRows = await query(
+    `UPDATE premium_orders SET status = 'rejected', reject_reason = $2, reviewed_by = $3
+      WHERE id = $1 AND status = 'checking' RETURNING id`,
+    [orderId, String(rejectReason || '').trim().slice(0, 200) || 'Bukti bayarnya belum sesuai.', reviewerId]
+  );
+  return updatedRows.length > 0;
+}
+
+async function listUserOrders(userId) {
+  const orderRows = await query('SELECT * FROM premium_orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 10', [userId]);
+  return orderRows.map(describeOrder);
+}
+
+async function listRecentOrders() {
+  const orderRows = await query(
+    `SELECT premium_orders.*, users.email,
+            EXISTS (SELECT 1 FROM premium_order_proofs WHERE premium_order_proofs.order_id = premium_orders.id) AS has_proof
+       FROM premium_orders JOIN users ON users.id = premium_orders.user_id
+      ORDER BY (premium_orders.status = 'checking') DESC, premium_orders.created_at DESC LIMIT 40`
+  );
+  return orderRows.map((orderRow) => ({ ...describeOrder(orderRow), email: orderRow.email, hasProof: orderRow.has_proof }));
 }
 
 async function readIncomeSummary() {
   const [incomeRow] = await query(
     `SELECT count(*) FILTER (WHERE status = 'paid')::int AS paid_count,
+            count(*) FILTER (WHERE status = 'checking')::int AS checking_count,
             COALESCE(sum(COALESCE(net_amount, amount)) FILTER (WHERE status = 'paid'), 0)::bigint AS paid_total,
             COALESCE(sum(COALESCE(net_amount, amount)) FILTER (WHERE status = 'paid' AND paid_at >= date_trunc('month', NOW())), 0)::bigint AS paid_this_month
-       FROM meldapay_invoices`
+       FROM premium_orders`
   );
-  return { paidCount: incomeRow.paid_count, paidTotal: Number(incomeRow.paid_total), paidThisMonth: Number(incomeRow.paid_this_month) };
+  return {
+    paidCount: incomeRow.paid_count, checkingCount: incomeRow.checking_count,
+    paidTotal: Number(incomeRow.paid_total), paidThisMonth: Number(incomeRow.paid_this_month)
+  };
 }
 
 module.exports = {
-  PremiumError, readPremiumState, readUserPremium, listPackages, readPackageProblem, savePackage,
-  createInvoiceForUser, markInvoicePaid, readInvoiceForUser, listUserInvoices, listRecentInvoices, readIncomeSummary
+  PremiumError, PAYMENT_METHODS, readPremiumState, readUserPremium,
+  readPaymentSettings, listAvailableMethods, readPaymentSettingsProblem, savePaymentSettings,
+  saveQrisManualImage, deleteQrisManualImage, readQrisManualImage,
+  listPackages, readPackageProblem, savePackage,
+  createOrder, markOrderPaid, markGatewayInvoicePaid, readOrderForUser, readOrderQrString,
+  saveOrderProof, readOrderProof, rejectOrder, listUserOrders, listRecentOrders, readIncomeSummary
 };

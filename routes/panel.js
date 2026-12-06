@@ -98,12 +98,12 @@ router.post('/panel/api/users/:userId/status', async (request, response, next) =
     const userId = request.params.userId;
     const newStatus = request.body && request.body.status;
     if (!UUID_PATTERN.test(userId) || !['active', 'banned'].includes(newStatus)) {
-      return response.status(400).json({ success: false, error: 'BAD_REQUEST', message: 'Data tidak valid.' });
+      return response.status(400).json({ success: false, error: 'BAD_REQUEST', message: 'Datanya nggak sesuai.' });
     }
     const [targetUser] = await query('SELECT id, email FROM users WHERE id = $1', [userId]);
-    if (!targetUser) return response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'User tidak ditemukan.' });
+    if (!targetUser) return response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'User-nya nggak ketemu.' });
     if (userService.isOwnerEmail(targetUser.email)) {
-      return response.status(400).json({ success: false, error: 'OWNER_LOCKED', message: 'Akun developer tidak bisa diblokir.' });
+      return response.status(400).json({ success: false, error: 'OWNER_LOCKED', message: 'Akun developer nggak bisa diblokir.' });
     }
     await query(
       `UPDATE users SET status = $2,

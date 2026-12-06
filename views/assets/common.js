@@ -12,9 +12,9 @@ window.YannApi = (function () {
     try {
       serverResponse = await fetch(url, requestOptions);
     } catch {
-      return { ok: false, status: 0, data: { message: 'Tidak bisa terhubung ke server. Cek internet kamu.' } };
+      return { ok: false, status: 0, data: { message: 'Nggak bisa nyambung ke server. Cek internet kamu ya.' } };
     }
-    const responseData = await serverResponse.json().catch(() => ({ message: `Server menjawab ${serverResponse.status}.` }));
+    const responseData = await serverResponse.json().catch(() => ({ message: `Server lagi error (${serverResponse.status}). Coba lagi ya.` }));
     return { ok: serverResponse.ok, status: serverResponse.status, data: responseData };
   }
 
@@ -32,7 +32,7 @@ window.YannApi = (function () {
   }
 
   function locationText(visitor) {
-    if (!visitor || !visitor.country) return 'Tidak diketahui';
+    if (!visitor || !visitor.country) return 'Nggak ketahuan';
     return [visitor.city, visitor.region, countryName(visitor.country)].filter(Boolean).join(', ');
   }
 
@@ -65,7 +65,7 @@ window.YannApi = (function () {
   }
 
   function batteryText(battery) {
-    if (!battery) return 'Tidak didukung';
+    if (!battery) return 'Nggak didukung';
     return `${battery.level}%${battery.charging ? ' · Mengisi' : ''}`;
   }
 
@@ -91,7 +91,7 @@ window.YannApi = (function () {
 
     const visitorResult = await request('/account/visitor');
     const visitor = visitorResult.ok ? visitorResult.data.visitor : null;
-    findPart('ip').textContent = visitor && visitor.ip ? visitor.ip : 'Tidak diketahui';
+    findPart('ip').textContent = visitor && visitor.ip ? visitor.ip : 'Nggak ketahuan';
     findPart('location').textContent = locationText(visitor);
 
     async function refreshBattery() {
@@ -139,7 +139,7 @@ window.YannApi = (function () {
 
   async function logout() {
     const logoutResult = await request('/auth/logout', { method: 'POST' });
-    if (!logoutResult.ok) return showToast(logoutResult.data.message || 'Logout gagal.');
+    if (!logoutResult.ok) return showToast(logoutResult.data.message || 'Gagal keluar. Coba lagi ya.');
     location.href = '/';
   }
 
@@ -168,7 +168,35 @@ window.YannApi = (function () {
     containerElement.hidden = false;
   }
 
+  // Gambar untuk upload (bukti bayar, QRIS manual). Kalau sudah kecil dikirim apa adanya,
+  // kalau besar diperkecil ke JPEG maksimal 1280px supaya di bawah 1 MB.
+  const UPLOAD_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const fileReader = new FileReader();
+      fileReader.onload = () => resolve(fileReader.result);
+      fileReader.onerror = () => reject(new Error('Gambarnya nggak kebaca.'));
+      fileReader.readAsDataURL(file);
+    });
+  }
+  async function readImageForUpload(file) {
+    if (!file || !file.type.startsWith('image/')) throw new Error('Pilih file gambar ya (JPG, PNG, atau WEBP).');
+    if (UPLOAD_IMAGE_TYPES.includes(file.type) && file.size <= 900 * 1024) return readFileAsDataUrl(file);
+    const imageBitmap = await createImageBitmap(file).catch(() => null);
+    if (!imageBitmap) throw new Error('Gambarnya nggak bisa dibuka. Coba foto lain.');
+    const scale = Math.min(1, 1280 / Math.max(imageBitmap.width, imageBitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(imageBitmap.width * scale);
+    canvas.height = Math.round(imageBitmap.height * scale);
+    const canvasContext = canvas.getContext('2d');
+    canvasContext.fillStyle = '#fff';
+    canvasContext.fillRect(0, 0, canvas.width, canvas.height);
+    canvasContext.drawImage(imageBitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.85);
+  }
+
   return {
+    readImageForUpload,
     request, escapeText, countryName, locationText, formatTime, timeAgo, readBattery, batteryText,
     renderInfoCards, startPresence, showToast, logout, setupTopbar, showAnnouncement
   };

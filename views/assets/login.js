@@ -20,9 +20,9 @@
     google_state: 'Sesi login Google kedaluwarsa. Coba lagi ya.',
     google_email: 'Email akun Google kamu belum terverifikasi.',
     google_error: 'Login Google gagal. Coba lagi ya.',
-    google_not_ready: 'Login Google belum diatur di server.',
-    maintenance: 'Website lagi maintenance.',
-    restricted: 'Akun ini sedang diblokir.',
+    google_not_ready: 'Login Google belum diatur.',
+    maintenance: 'Webnya lagi maintenance.',
+    restricted: 'Akun ini lagi diblokir.',
     turnstile: 'Selesaikan verifikasi keamanan dulu.'
   };
 
