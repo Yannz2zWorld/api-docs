@@ -9,6 +9,7 @@ module.exports = {
   category: 'Tools',
   path: '/api/tools/contoh',      // wajib diawali /api/
   method: 'GET',                  // GET atau POST
+  premium: false,                 // true = khusus user Premium (pakai ?apikey=...)
   description: 'Mengembalikan teks yang dikirim.',
   parameters: [
     { name: 'text', required: true, example: 'halo', description: 'Teks apa saja' }

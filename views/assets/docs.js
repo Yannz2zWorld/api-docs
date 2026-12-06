@@ -26,9 +26,10 @@
         <summary class="list-item">
           <span class="method ${endpoint.method === 'POST' ? 'post' : ''}">${endpoint.method}</span>
           <span class="list-main"><span class="list-title">${YannApi.escapeText(endpoint.name)}</span><br><span class="endpoint-path">${YannApi.escapeText(endpoint.path)}</span></span>
-          <span class="badge">${YannApi.escapeText(endpoint.category)}</span>
+          <span class="badge ${endpoint.premium ? 'accent' : ''}">${endpoint.premium ? 'Premium' : YannApi.escapeText(endpoint.category)}</span>
         </summary>
         <p class="muted small-text">${YannApi.escapeText(endpoint.description)}</p>
+        ${endpoint.premium ? '<p class="small-text">Khusus Premium: tambahkan <code>apikey=KEY</code>. Dari browser cukup login dengan akun Premium.</p>' : ''}
         <form data-form="try">${parameterFields || '<p class="muted small-text">Tanpa parameter.</p>'}
           <div class="row"><button class="button small" type="submit">Coba</button><button class="button small secondary" type="button" data-action="copy-link">Salin link</button></div>
         </form>

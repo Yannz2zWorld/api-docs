@@ -253,7 +253,7 @@ footer.footer a { color: var(--text-soft); margin: 0 6px; }
 
 @media (max-width: 480px) {
   .brand span { display: none; }
-  .nav a, .nav button { font-size: 13px; padding: 7px 9px; }
+  .nav a, .nav button { font-size: 13px; padding: 7px 7px; }
   .tabs button { font-size: 13px; padding: 9px 6px; }
   .section { padding: 16px; }
 }
@@ -261,3 +261,18 @@ footer.footer a { color: var(--text-soft); margin: 0 6px; }
 .field.spaced { margin-top: 14px; }
 .actions { margin-top: 10px; }
 .login-wrap > .section, .login-wrap > .info-cards { margin-top: 14px; }
+
+/* ---------- Premium ---------- */
+.package-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.package-card { display: flex; flex-direction: column; gap: 6px; }
+.package-price { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.package-card .button { margin-top: auto; }
+.qris-box { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.qris-image { width: min(260px, 100%); aspect-ratio: 1; background: #fff; border-radius: 16px; padding: 10px; object-fit: contain; }
+.total-amount { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+.form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.package-form { margin-bottom: 14px; }
+.key-text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }
+.stats.money { grid-template-columns: 1fr; }
+.stats.money .tile { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.stats.money .stat-number { font-size: 20px; order: 2; }

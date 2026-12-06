@@ -8,7 +8,8 @@
   const findPart = (partName) => document.querySelector(`[data-part="${partName}"]`);
   const ACTION_NAMES = {
     login: 'Masuk', logout: 'Keluar', register: 'Daftar', login_failed: 'Gagal masuk', email_verify: 'Verifikasi email',
-    password_reset: 'Ganti sandi', ban_user: 'Blokir user', unban_user: 'Buka blokir', update_settings: 'Ubah pengaturan'
+    password_reset: 'Ganti sandi', ban_user: 'Blokir user', unban_user: 'Buka blokir', update_settings: 'Ubah pengaturan',
+    create_invoice: 'Buat tagihan', save_package: 'Simpan paket', new_api_key: 'Buat API key'
   };
   const loadedTabs = new Set();
 
@@ -19,6 +20,7 @@
     history.replaceState(null, '', '#' + tabName);
     if (tabName === 'summary') loadSummary();
     if (tabName === 'users' && !loadedTabs.has('users')) loadUsers();
+    if (tabName === 'premium') loadPremium();
     if (tabName === 'endpoints' && !loadedTabs.has('endpoints')) loadEndpoints();
     if (tabName === 'settings' && !loadedTabs.has('settings')) loadSettings();
     loadedTabs.add(tabName);
@@ -122,6 +124,98 @@
     loadUsers();
   });
 
+  // ---------- Premium ----------
+  const STATUS_NAMES = { pending: 'Menunggu', paid: 'Lunas', expired: 'Kedaluwarsa' };
+  const STATUS_BADGES = { pending: 'accent', paid: 'good', expired: 'danger' };
+  const packageForm = document.querySelector('[data-form="package"]');
+  let premiumPackages = [];
+
+  function formatRupiah(amount) {
+    return 'Rp' + Number(amount || 0).toLocaleString('id-ID');
+  }
+
+  async function loadPremium() {
+    const premiumResult = await YannApi.request('/panel/api/premium');
+    if (!premiumResult.ok) {
+      findPart('payment-state').textContent = premiumResult.data.message || 'Gagal memuat. Sudah jalankan migrations/027?';
+      return;
+    }
+    const premiumData = premiumResult.data;
+    premiumPackages = premiumData.packages;
+    const paymentBadges = [
+      premiumData.paymentReady ? '<span class="badge good">Meldapay tersambung</span>' : '<span class="badge danger">MELDAPAY_API_KEY belum diisi</span>',
+      premiumData.webhookReady ? '<span class="badge good">Webhook siap</span>' : '<span class="badge danger">MELDAPAY_WEBHOOK_SECRET belum diisi</span>',
+      premiumData.sandbox ? '<span class="badge accent">Sandbox</span>' : ''
+    ];
+    findPart('payment-state').innerHTML = `<span class="row">${paymentBadges.join('')}</span>`;
+    findPart('income').innerHTML = [
+      ['Pemasukan bulan ini', formatRupiah(premiumData.income.paidThisMonth)],
+      ['Total pemasukan', formatRupiah(premiumData.income.paidTotal)],
+      ['Transaksi lunas', premiumData.income.paidCount]
+    ].map(([labelText, valueText]) => `<div class="tile"><div class="stat-number">${YannApi.escapeText(valueText)}</div><div class="stat-label">${labelText}</div></div>`).join('');
+    findPart('package-list').innerHTML = premiumPackages.length
+      ? premiumPackages.map((premiumPackage) => `
+          <div class="tile list-item">
+            <span class="list-main"><span class="list-title">${YannApi.escapeText(premiumPackage.name)}</span><br>
+              <span class="muted small-text">${formatRupiah(premiumPackage.price)} · ${premiumPackage.durationDays} hari</span></span>
+            <span class="badge ${premiumPackage.active ? 'good' : ''}">${premiumPackage.active ? 'Aktif' : 'Nonaktif'}</span>
+            <button type="button" class="button small secondary" data-edit-package="${premiumPackage.id}">Edit</button>
+          </div>`).join('')
+      : '<div class="empty">Belum ada paket. Tambahkan di atas.</div>';
+    findPart('invoice-list').innerHTML = premiumData.invoices.length
+      ? premiumData.invoices.map((invoice) => `
+          <div class="activity">
+            <span><b>${YannApi.escapeText(invoice.packageName)}</b> · ${formatRupiah(invoice.total)}<br>
+              <span class="muted small-text">${YannApi.escapeText(invoice.email)} · ${YannApi.escapeText(invoice.invoiceId)} · ${YannApi.timeAgo(invoice.createdAt)}</span></span>
+            <span class="badge ${STATUS_BADGES[invoice.status]}">${STATUS_NAMES[invoice.status]}</span>
+          </div>`).join('')
+      : '<div class="empty">Belum ada tagihan.</div>';
+  }
+
+  function resetPackageForm() {
+    packageForm.reset();
+    packageForm.elements.id.value = '';
+    findPart('package-submit').textContent = 'Tambah paket';
+    document.querySelector('[data-action="cancel-edit"]').hidden = true;
+  }
+
+  findPart('package-list').addEventListener('click', (clickEvent) => {
+    const editButton = clickEvent.target.closest('[data-edit-package]');
+    if (!editButton) return;
+    const premiumPackage = premiumPackages.find((item) => item.id === editButton.dataset.editPackage);
+    if (!premiumPackage) return;
+    packageForm.elements.id.value = premiumPackage.id;
+    packageForm.elements.name.value = premiumPackage.name;
+    packageForm.elements.price.value = premiumPackage.price;
+    packageForm.elements.durationDays.value = premiumPackage.durationDays;
+    packageForm.elements.active.checked = premiumPackage.active;
+    findPart('package-submit').textContent = 'Simpan perubahan';
+    document.querySelector('[data-action="cancel-edit"]').hidden = false;
+    packageForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  document.querySelector('[data-action="cancel-edit"]').addEventListener('click', resetPackageForm);
+
+  packageForm.addEventListener('submit', async (submitEvent) => {
+    submitEvent.preventDefault();
+    const packageMessage = findPart('package-message');
+    const saveResult = await YannApi.request('/panel/api/premium/packages', {
+      method: 'POST',
+      body: {
+        id: packageForm.elements.id.value || undefined,
+        name: packageForm.elements.name.value,
+        price: Number(packageForm.elements.price.value),
+        durationDays: Number(packageForm.elements.durationDays.value),
+        active: packageForm.elements.active.checked
+      }
+    });
+    packageMessage.textContent = saveResult.ok ? 'Paket tersimpan.' : (saveResult.data.message || 'Gagal menyimpan.');
+    packageMessage.className = 'message ' + (saveResult.ok ? 'success' : 'error');
+    if (saveResult.ok) {
+      resetPackageForm();
+      loadPremium();
+    }
+  });
+
   // ---------- Endpoint ----------
   async function loadEndpoints() {
     const endpointResult = await YannApi.request('/panel/api/endpoints');
@@ -131,7 +225,7 @@
           <div class="tile list-item">
             <span class="method ${endpoint.method === 'POST' ? 'post' : ''}">${endpoint.method}</span>
             <span class="list-main"><span class="list-title">${YannApi.escapeText(endpoint.name)}</span><br><span class="endpoint-path">${YannApi.escapeText(endpoint.path)}</span></span>
-            <span class="badge">${YannApi.escapeText(endpoint.category)}</span>
+            <span class="badge ${endpoint.premium ? 'accent' : ''}">${endpoint.premium ? 'Premium' : YannApi.escapeText(endpoint.category)}</span>
           </div>`).join('')
       : '<div class="empty">Belum ada endpoint.</div>';
   }
@@ -165,9 +259,9 @@
 
   window.addEventListener('hashchange', () => {
     const hashTab = location.hash.slice(1);
-    if (['summary', 'users', 'endpoints', 'settings'].includes(hashTab)) openTab(hashTab);
+    if (['summary', 'users', 'premium', 'endpoints', 'settings'].includes(hashTab)) openTab(hashTab);
   });
   YannApi.renderInfoCards(findPart('info-cards'));
   const startTab = location.hash.slice(1);
-  openTab(['summary', 'users', 'endpoints', 'settings'].includes(startTab) ? startTab : 'summary');
+  openTab(['summary', 'users', 'premium', 'endpoints', 'settings'].includes(startTab) ? startTab : 'summary');
 })();

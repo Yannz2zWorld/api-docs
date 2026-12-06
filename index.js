@@ -52,6 +52,10 @@ app.use((request, response, next) => {
   next();
 });
 
+// Webhook Meldapay dipasang sebelum parser JSON karena butuh body mentah.
+const premiumRoutes = require('./routes/premium');
+app.use(premiumRoutes.webhookRouter);
+
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 
@@ -122,7 +126,7 @@ app.get('/health/database', async (request, response) => {
 });
 
 // ---------- Maintenance: semua ditutup kecuali developer ----------
-const OPEN_DURING_MAINTENANCE = new Set(['/', '/auth/config', '/auth/logout', '/auth/google', '/auth/google/callback', '/account/announcement', '/account/visitor', '/health', '/health/database']);
+const OPEN_DURING_MAINTENANCE = new Set(['/', '/webhooks/meldapay', '/auth/config', '/auth/logout', '/auth/google', '/auth/google/callback', '/account/announcement', '/account/visitor', '/health', '/health/database']);
 app.use(async (request, response, next) => {
   if (request.path.startsWith('/assets/') || OPEN_DURING_MAINTENANCE.has(request.path)) return next();
   let maintenanceState;
@@ -144,6 +148,7 @@ app.use(require('./routes/account'));
 app.use(require('./routes/googleAuth'));
 app.use(require('./routes/auth')());
 app.use(require('./routes/panel'));
+app.use(premiumRoutes.router);
 
 // ---------- Endpoint API dari plugin/ ----------
 endpointService.loadEndpoints(app);
@@ -178,6 +183,7 @@ app.get('/', async (request, response, next) => {
 });
 app.get('/home', pageNeedsLogin, (request, response) => sendPage(response, 'home'));
 app.get('/docs', (request, response) => sendPage(response, 'docs'));
+app.get('/premium', pageNeedsLogin, (request, response) => sendPage(response, 'premium'));
 app.get('/panel', pageNeedsLogin, (request, response) => {
   if (!request.account.isOwner) return sendPage(response, '404', 404);
   sendPage(response, 'panel');

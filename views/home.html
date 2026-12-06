@@ -18,6 +18,7 @@
       <nav class="nav">
         <a href="/home" data-link="home" class="active">Home</a>
         <a href="/docs">Docs</a>
+        <a href="/premium" data-link="home">Premium</a>
         <a href="/panel" data-link="panel" hidden>Dev Panel</a>
         <a href="/" data-link="login" hidden>Masuk</a>
         <button type="button" data-action="logout" hidden>Keluar</button>
@@ -38,6 +39,17 @@
         <h2 class="section-title">Perangkat kamu</h2>
         <p class="section-note">IP, lokasi, baterai dan koneksi saat ini.</p>
         <div data-part="info-cards"></div>
+      </section>
+      <section class="glass section">
+        <div class="row space-between"><h2 class="section-title">Premium</h2><span data-part="premium-badge"></span></div>
+        <p class="section-note" data-part="premium-text">Memuat…</p>
+        <a class="button small" href="/premium">Lihat paket</a>
+      </section>
+      <section class="glass section">
+        <h2 class="section-title">API key</h2>
+        <p class="section-note">Untuk endpoint Premium: tambahkan <code>?apikey=KEY</code> atau header <code>x-api-key</code>. Jangan dibagikan.</p>
+        <div class="tile" data-part="api-key-box">Memuat…</div>
+        <div class="row actions"><button type="button" class="button small secondary" data-action="new-key">Buat API key</button><button type="button" class="button small secondary" data-action="copy-key" hidden>Salin</button></div>
       </section>
       <section class="glass section">
         <h2 class="section-title">Mulai</h2>

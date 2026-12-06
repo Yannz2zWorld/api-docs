@@ -5,6 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const settings = require('../settings');
 const cdnUploadService = require('./cdnUploadService');
+const apiKeyService = require('./apiKeyService');
+const premiumService = require('./premiumService');
+const { loadAccount } = require('../lib/session');
 
 const PLUGIN_FOLDER = path.join(__dirname, '..', 'plugin');
 const loadedEndpoints = [];
@@ -25,13 +28,40 @@ function describeEndpoint(endpoint) {
     path: endpoint.path,
     method: endpoint.method,
     description: endpoint.description || '',
+    premium: endpoint.premium === true,
     parameters: endpoint.parameters
   };
 }
 
+// Endpoint Premium: boleh dipakai user Premium (atau developer) lewat ?apikey= / header x-api-key,
+// atau dari browser yang sedang login (tombol "Coba" di Docs).
+async function checkPremiumAccess(request, response) {
+  const givenKey = request.get('x-api-key') || request.query.apikey || '';
+  if (givenKey) {
+    const keyOwner = await apiKeyService.findKeyOwner(givenKey);
+    if (!keyOwner || keyOwner.userStatus !== 'active') return { statusCode: 401, message: 'API key tidak valid.' };
+    const premiumState = premiumService.readPremiumState({ email: keyOwner.email, tier: keyOwner.tier, tier_expires_at: keyOwner.tierExpiresAt });
+    return premiumState.isPremium ? null : { statusCode: 403, message: 'Endpoint ini khusus Premium. Beli di /premium.' };
+  }
+  const account = await loadAccount(request, response).catch(() => null);
+  if (!account) return { statusCode: 401, message: 'Endpoint Premium butuh apikey. Buat API key di halaman Home.' };
+  const premiumState = await premiumService.readUserPremium(account.id);
+  return premiumState.isPremium ? null : { statusCode: 403, message: 'Endpoint ini khusus Premium. Beli di /premium.' };
+}
+
 function makeEndpointHandler(endpoint) {
   return async function handleEndpoint(request, response) {
-    const givenValues = endpoint.method === 'POST' ? { ...request.query, ...(request.body || {}) } : request.query;
+    if (endpoint.premium === true) {
+      let accessProblem;
+      try {
+        accessProblem = await checkPremiumAccess(request, response);
+      } catch {
+        accessProblem = { statusCode: 503, message: 'Cek akses gagal. Coba lagi sebentar ya.' };
+      }
+      if (accessProblem) return response.status(accessProblem.statusCode).json({ status: false, creator: settings.creatorName, message: accessProblem.message });
+    }
+    const givenValues = endpoint.method === 'POST' ? { ...request.query, ...(request.body || {}) } : { ...request.query };
+    delete givenValues.apikey;
     const missingParameters = endpoint.parameters
       .filter((parameter) => parameter.required && (givenValues[parameter.name] === undefined || givenValues[parameter.name] === ''))
       .map((parameter) => parameter.name);

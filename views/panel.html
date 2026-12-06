@@ -18,6 +18,7 @@
       <nav class="nav">
         <a href="/home" data-link="home">Home</a>
         <a href="/docs">Docs</a>
+        <a href="/premium" data-link="home">Premium</a>
         <a href="/panel" data-link="panel" class="active" hidden>Dev Panel</a>
         <a href="/" data-link="login" hidden>Masuk</a>
         <button type="button" data-action="logout" hidden>Keluar</button>
@@ -27,8 +28,9 @@
       <div class="tabs" role="tablist">
         <button type="button" class="active" data-tab="summary">Ringkasan</button>
         <button type="button" data-tab="users">Pengguna</button>
+        <button type="button" data-tab="premium">Premium</button>
         <button type="button" data-tab="endpoints">Endpoint</button>
-        <button type="button" data-tab="settings">Pengaturan</button>
+        <button type="button" data-tab="settings">Setelan</button>
       </div>
 
       <div data-panel="summary">
@@ -53,6 +55,34 @@
           <input class="input" type="search" placeholder="Cari nama, email atau ID…" data-part="user-search" aria-label="Cari pengguna">
         </section>
         <div class="list" data-part="user-list"></div>
+      </div>
+
+      <div data-panel="premium" hidden>
+        <section class="glass section">
+          <h2 class="section-title">Pembayaran</h2>
+          <p class="section-note" data-part="payment-state"></p>
+          <div class="stats money" data-part="income"></div>
+        </section>
+        <section class="glass section">
+          <h2 class="section-title">Paket Premium</h2>
+          <p class="section-note">Harga dalam Rupiah. Paket nonaktif tidak tampil ke user.</p>
+          <form class="package-form" data-form="package">
+            <input type="hidden" name="id">
+            <label class="field">Nama paket<input class="input" name="name" maxlength="40" placeholder="Premium 30 hari" required></label>
+            <div class="form-pair">
+              <label class="field">Harga (Rp)<input class="input" name="price" type="number" inputmode="numeric" min="1000" step="1" placeholder="10000" required></label>
+              <label class="field">Durasi (hari)<input class="input" name="durationDays" type="number" inputmode="numeric" min="1" max="3650" step="1" placeholder="30" required></label>
+            </div>
+            <label class="switch"><input type="checkbox" name="active" checked><span class="switch-track"></span>Aktif</label>
+            <div class="row actions"><button class="button small" type="submit" data-part="package-submit">Tambah paket</button><button class="button small secondary" type="button" data-action="cancel-edit" hidden>Batal edit</button></div>
+            <p class="message" data-part="package-message" role="status"></p>
+          </form>
+          <div class="list" data-part="package-list"></div>
+        </section>
+        <section class="glass section">
+          <h2 class="section-title">Tagihan terbaru</h2>
+          <div data-part="invoice-list"></div>
+        </section>
       </div>
 
       <div data-panel="endpoints" hidden>
