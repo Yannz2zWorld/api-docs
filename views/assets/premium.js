@@ -69,15 +69,14 @@
       <div class="qris-box">
         <h2 class="section-title">Scan QRIS untuk bayar</h2>
         <div class="muted small-text">${YannApi.escapeText(invoice.packageName)} · ${invoice.durationDays} hari</div>
-        ${invoice.qrisImage ? `<img class="qris-image" src="${YannApi.escapeText(invoice.qrisImage)}" alt="QRIS" referrerpolicy="no-referrer">` : ''}
+        ${invoice.qrString ? `<img class="qris-image" src="/account/premium/invoices/${encodeURIComponent(invoice.invoiceId)}/qr.svg" alt="QRIS" width="260" height="260">` : '<div class="muted">QR belum tersedia. Coba buat tagihan lagi.</div>'}
         <div class="total-amount">${formatRupiah(invoice.total)}</div>
         ${invoice.fee ? `<div class="muted small-text">Harga ${formatRupiah(invoice.amount)} + biaya ${formatRupiah(invoice.fee)}</div>` : ''}
         <div class="small-text" data-part="countdown"></div>
         <div class="row">
-          ${invoice.paymentLink ? `<a class="button small secondary" href="${YannApi.escapeText(invoice.paymentLink)}" target="_blank" rel="noopener">Buka halaman bayar</a>` : ''}
           <button type="button" class="button small" data-action="check-invoice">Cek pembayaran</button>
         </div>
-        <div class="muted small-text">Status dicek otomatis. Jangan tutup halaman ini sampai lunas.</div>
+        <div class="muted small-text">Scan pakai e-wallet atau m-banking. Status dicek otomatis.</div>
       </div>`;
     invoiceSection.dataset.invoiceId = invoice.invoiceId;
     function refreshCountdown() {

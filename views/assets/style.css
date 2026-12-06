@@ -276,3 +276,4 @@ footer.footer a { color: var(--text-soft); margin: 0 6px; }
 .stats.money { grid-template-columns: 1fr; }
 .stats.money .tile { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .stats.money .stat-number { font-size: 20px; order: 2; }
+[data-part="invoice"] { scroll-margin-top: 90px; }

@@ -22,8 +22,6 @@ function describeInvoice(invoiceRow) {
     total: invoiceRow.total,
     status: invoiceRow.status,
     qrString: invoiceRow.qr_string,
-    qrisImage: invoiceRow.qris_image,
-    paymentLink: invoiceRow.payment_link,
     expiredAt: invoiceRow.expired_at,
     paidAt: invoiceRow.paid_at,
     createdAt: invoiceRow.created_at

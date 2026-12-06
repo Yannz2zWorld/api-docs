@@ -1,6 +1,7 @@
 'use strict';
 // Premium (QRIS Meldapay), API key pribadi, dan webhook Meldapay.
 const express = require('express');
+const QRCode = require('qrcode');
 const premiumService = require('../services/premiumService');
 const meldapayService = require('../services/meldapayService');
 const apiKeyService = require('../services/apiKeyService');
@@ -61,6 +62,21 @@ router.get('/account/premium/invoices/:invoiceId', apiNeedsLogin, async (request
     const invoice = await premiumService.readInvoiceForUser(request.account.id, request.params.invoiceId);
     if (!invoice) return response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Tagihan tidak ditemukan.' });
     response.json({ success: true, invoice, premium: await premiumService.readUserPremium(request.account.id) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Gambar QR dibuat sendiri dari qr_string Meldapay (SVG), jadi tidak bergantung ke gambar/halaman Meldapay.
+router.get('/account/premium/invoices/:invoiceId/qr.svg', apiNeedsLogin, async (request, response, next) => {
+  try {
+    const [invoiceRow] = await query(
+      'SELECT qr_string FROM meldapay_invoices WHERE invoice_id = $1 AND user_id = $2 AND status = $3',
+      [String(request.params.invoiceId).slice(0, 80), request.account.id, 'pending']
+    );
+    if (!invoiceRow || !invoiceRow.qr_string) return response.status(404).send('QR tidak ditemukan');
+    const qrSvg = await QRCode.toString(invoiceRow.qr_string, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+    response.set('Cache-Control', 'private, no-store').type('image/svg+xml').send(qrSvg);
   } catch (error) {
     next(error);
   }
