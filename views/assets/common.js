@@ -83,10 +83,10 @@ window.YannApi = (function () {
     if (!containerElement) return;
     containerElement.className = 'info-cards';
     containerElement.innerHTML = `
-      <div class="glass info-card"><div class="info-label">IP</div><div class="info-value" data-info="ip">…</div></div>
-      <div class="glass info-card"><div class="info-label">Lokasi</div><div class="info-value" data-info="location">…</div></div>
-      <div class="glass info-card"><div class="info-label">Baterai</div><div class="info-value" data-info="battery">…</div><div class="battery-bar"><div class="battery-fill" data-info="battery-fill"></div></div></div>
-      <div class="glass info-card"><div class="info-label">Koneksi</div><div class="info-value" data-info="connection">…</div></div>`;
+      <div class="card info-card"><div class="info-label">IP</div><div class="info-value" data-info="ip">…</div></div>
+      <div class="card info-card"><div class="info-label">Lokasi</div><div class="info-value" data-info="location">…</div></div>
+      <div class="card info-card"><div class="info-label">Baterai</div><div class="info-value" data-info="battery">…</div><div class="battery-bar"><div class="battery-fill" data-info="battery-fill"></div></div></div>
+      <div class="card info-card"><div class="info-label">Koneksi</div><div class="info-value" data-info="connection">…</div></div>`;
     const findPart = (partName) => containerElement.querySelector(`[data-info="${partName}"]`);
 
     const visitorResult = await request('/account/visitor');
@@ -127,7 +127,7 @@ window.YannApi = (function () {
     let toastElement = document.querySelector('.toast');
     if (!toastElement) {
       toastElement = document.createElement('div');
-      toastElement.className = 'toast glass';
+      toastElement.className = 'toast card';
       toastElement.setAttribute('role', 'status');
       document.body.appendChild(toastElement);
     }

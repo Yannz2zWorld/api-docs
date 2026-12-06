@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1020">
+  <meta name="theme-color" content="#f4f1ea">
   <title>Dev Panel · Yannz API</title>
   <link rel="icon" href="/assets/favicon.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -13,13 +13,13 @@
 </head>
 <body>
   <div class="page">
-    <header class="glass topbar">
+    <header class="card topbar">
       <a class="brand" href="/"><img src="/assets/favicon.png" alt="" width="30" height="30"><span>Yannz API</span></a>
       <nav class="nav">
         <a href="/home" data-link="home">Home</a>
         <a href="/docs">Docs</a>
         <a href="/premium" data-link="home">Premium</a>
-        <a href="/panel" data-link="panel" class="active" hidden>Dev Panel</a>
+        <a href="/panel" data-link="panel" class="active" hidden>Panel</a>
         <a href="/" data-link="login" hidden>Masuk</a>
         <button type="button" data-action="logout" hidden>Keluar</button>
       </nav>
@@ -34,23 +34,23 @@
       </div>
 
       <div data-panel="summary">
-        <section class="glass section">
+        <section class="card section">
           <h2 class="section-title">Ringkasan</h2>
           <p class="section-note" data-part="maintenance-state"></p>
           <div class="stats" data-part="stats"></div>
         </section>
-        <section class="glass section">
+        <section class="card section">
           <h2 class="section-title">Perangkat kamu</h2>
           <div data-part="info-cards"></div>
         </section>
-        <section class="glass section">
+        <section class="card section">
           <h2 class="section-title">Aktivitas terbaru</h2>
           <div data-part="activity"></div>
         </section>
       </div>
 
       <div data-panel="users" hidden>
-        <section class="glass section">
+        <section class="card section">
           <div class="row space-between"><h2 class="section-title">Pengguna</h2><span class="muted small-text" data-part="user-count"></span></div>
           <input class="input" type="search" placeholder="Cari nama, email atau ID…" data-part="user-search" aria-label="Cari pengguna">
         </section>
@@ -58,12 +58,12 @@
       </div>
 
       <div data-panel="premium" hidden>
-        <section class="glass section">
+        <section class="card section">
           <h2 class="section-title">Pembayaran</h2>
           <p class="section-note" data-part="payment-state"></p>
           <div class="stats money" data-part="income"></div>
         </section>
-        <section class="glass section">
+        <section class="card section">
           <h2 class="section-title">Paket Premium</h2>
           <p class="section-note">Harga dalam Rupiah. Paket nonaktif tidak tampil ke user.</p>
           <form class="package-form" data-form="package">
@@ -79,14 +79,14 @@
           </form>
           <div class="list" data-part="package-list"></div>
         </section>
-        <section class="glass section">
+        <section class="card section">
           <h2 class="section-title">Tagihan terbaru</h2>
           <div data-part="invoice-list"></div>
         </section>
       </div>
 
       <div data-panel="endpoints" hidden>
-        <section class="glass section">
+        <section class="card section">
           <h2 class="section-title">Endpoint</h2>
           <p class="section-note">Tambah endpoint: taruh file .js di folder <code>plugin/</code> lalu push ke GitHub. Vercel deploy otomatis.</p>
           <div class="list" data-part="endpoint-list"></div>
@@ -94,13 +94,13 @@
       </div>
 
       <div data-panel="settings" hidden>
-        <section class="glass section">
+        <section class="card section">
           <h2 class="section-title">Maintenance</h2>
           <p class="section-note">Saat aktif, web dan API tertutup untuk semua orang kecuali kamu.</p>
           <label class="switch"><input type="checkbox" data-part="maintenance-enabled"><span class="switch-track"></span>Mode maintenance</label>
           <label class="field spaced">Pesan maintenance<input class="input" maxlength="300" data-part="maintenance-message"></label>
         </section>
-        <section class="glass section">
+        <section class="card section">
           <h2 class="section-title">Pengumuman</h2>
           <p class="section-note">Tampil di halaman login dan Home. Kosongkan untuk menyembunyikan.</p>
           <textarea class="input" maxlength="500" data-part="announce-message" aria-label="Pengumuman"></textarea>

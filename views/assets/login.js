@@ -134,7 +134,7 @@
 
   function loadTurnstile() {
     window.onTurnstileReady = function () {
-      turnstileWidgetId = window.turnstile.render(turnstileBox, { sitekey: turnstileSiteKey, theme: 'dark' });
+      turnstileWidgetId = window.turnstile.render(turnstileBox, { sitekey: turnstileSiteKey, theme: 'light' });
     };
     const turnstileScript = document.createElement('script');
     turnstileScript.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileReady';

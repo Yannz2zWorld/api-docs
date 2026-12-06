@@ -1,6 +1,6 @@
 # Yannz API
 
-Web API sederhana dengan tampilan liquid glass. Jalan di Vercel, database Neon.
+Web API sederhana dengan tampilan grid + brutalism minimalis. Jalan di Vercel, database Neon.
 
 - `/` login (email + sandi, atau Google)
 - `/home` profil, pengumuman, kartu IP / lokasi / baterai / koneksi

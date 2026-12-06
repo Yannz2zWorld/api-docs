@@ -76,7 +76,7 @@
       ? '<span class="badge accent">Developer</span>'
       : `<button type="button" class="button small ${user.status === 'banned' ? 'secondary' : 'danger'}" data-user-id="${user.id}" data-new-status="${user.status === 'banned' ? 'active' : 'banned'}">${user.status === 'banned' ? 'Buka blokir' : 'Blokir'}</button>`;
     return `
-      <article class="glass section list-item">
+      <article class="card section list-item">
         <img class="avatar small" src="${YannApi.escapeText(user.picture || '/assets/favicon.png')}" alt="" width="40" height="40" referrerpolicy="no-referrer" loading="lazy">
         <div class="list-main">
           <div class="row space-between"><span class="list-title">${YannApi.escapeText(user.name || user.email)}</span>${statusBadge}</div>
@@ -100,12 +100,12 @@
     const userResult = await YannApi.request('/panel/api/users?search=' + encodeURIComponent(searchText));
     const userList = findPart('user-list');
     if (!userResult.ok) {
-      userList.innerHTML = `<div class="glass section empty">${YannApi.escapeText(userResult.data.message || 'Gagal memuat pengguna.')}</div>`;
+      userList.innerHTML = `<div class="card section empty">${YannApi.escapeText(userResult.data.message || 'Gagal memuat pengguna.')}</div>`;
       return;
     }
     const users = userResult.data.users;
     findPart('user-count').textContent = `${users.length} ditampilkan`;
-    userList.innerHTML = users.length ? users.map(makeUserCard).join('') : '<div class="glass section empty">Tidak ada pengguna.</div>';
+    userList.innerHTML = users.length ? users.map(makeUserCard).join('') : '<div class="card section empty">Tidak ada pengguna.</div>';
   }
 
   findPart('user-search').addEventListener('input', () => {

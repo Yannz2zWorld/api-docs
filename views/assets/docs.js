@@ -22,7 +22,7 @@
         <input class="input" name="${YannApi.escapeText(parameter.name)}" value="${YannApi.escapeText(parameter.example || '')}">
       </label>`).join('');
     return `
-      <details class="glass section endpoint" data-index="${endpointIndex}">
+      <details class="card section endpoint" data-index="${endpointIndex}">
         <summary class="list-item">
           <span class="method ${endpoint.method === 'POST' ? 'post' : ''}">${endpoint.method}</span>
           <span class="list-main"><span class="list-title">${YannApi.escapeText(endpoint.name)}</span><br><span class="endpoint-path">${YannApi.escapeText(endpoint.path)}</span></span>
@@ -44,12 +44,12 @@
       .filter(({ endpoint }) => chosenCategory === 'Semua' || endpoint.category === chosenCategory)
       .filter(({ endpoint }) => !searchText || `${endpoint.name} ${endpoint.path} ${endpoint.description}`.toLowerCase().includes(searchText));
     if (!allEndpoints.length) {
-      endpointList.innerHTML = '<div class="glass section empty">Belum ada endpoint.<br><span class="small-text">Endpoint baru akan muncul di sini.</span></div>';
+      endpointList.innerHTML = '<div class="card section empty">Belum ada endpoint.<br><span class="small-text">Endpoint baru akan muncul di sini.</span></div>';
       return;
     }
     endpointList.innerHTML = shownEndpoints.length
       ? shownEndpoints.map(({ endpoint, endpointIndex }) => makeEndpointCard(endpoint, endpointIndex)).join('')
-      : '<div class="glass section empty">Tidak ada yang cocok.</div>';
+      : '<div class="card section empty">Tidak ada yang cocok.</div>';
   }
 
   function makeRequestUrl(endpoint, formElement) {
