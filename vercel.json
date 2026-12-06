@@ -4,28 +4,8 @@
     {
       "src": "index.js",
       "use": "@vercel/node",
-      "config": {
-        "includeFiles": [
-          "views/**",
-          "migrations/**"
-        ]
-      }
+      "config": { "includeFiles": ["views/**", "plugin/**"] }
     }
   ],
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "index.js"
-    }
-  ],
-  "crons": [
-    {
-      "path": "/cron/backup",
-      "schedule": "0 19 * * *"
-    },
-    {
-      "path": "/cron/endpoint-check",
-      "schedule": "0 18 * * *"
-    }
-  ]
+  "routes": [{ "src": "/(.*)", "dest": "index.js" }]
 }

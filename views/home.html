@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <title>Home · Yannz API</title>
+  <link rel="icon" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/home.js" defer></script>
+</head>
+<body>
+  <div class="page">
+    <header class="glass topbar">
+      <a class="brand" href="/"><img src="/assets/favicon.png" alt="" width="30" height="30"><span>Yannz API</span></a>
+      <nav class="nav">
+        <a href="/home" data-link="home" class="active">Home</a>
+        <a href="/docs">Docs</a>
+        <a href="/panel" data-link="panel" hidden>Dev Panel</a>
+        <a href="/" data-link="login" hidden>Masuk</a>
+        <button type="button" data-action="logout" hidden>Keluar</button>
+      </nav>
+    </header>
+    <main>
+      <section class="glass section">
+        <div class="profile">
+          <img class="avatar" src="/assets/favicon.png" alt="" width="56" height="56" data-part="avatar">
+          <div>
+            <h1 data-part="greeting">Halo</h1>
+            <div class="row small-text muted"><span data-part="user-id"></span><span class="badge accent" data-part="login-with"></span><span class="badge good" data-part="owner-badge" hidden>Developer</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="glass section" data-part="announcement" hidden></section>
+      <section class="section glass">
+        <h2 class="section-title">Perangkat kamu</h2>
+        <p class="section-note">IP, lokasi, baterai dan koneksi saat ini.</p>
+        <div data-part="info-cards"></div>
+      </section>
+      <section class="glass section">
+        <h2 class="section-title">Mulai</h2>
+        <p class="section-note"><span data-part="endpoint-count">0</span> endpoint tersedia.</p>
+        <div class="quick-links">
+          <a class="tile" href="/docs">Docs API<span>Daftar endpoint dan coba langsung</span></a>
+          <a class="tile" href="https://cdn.yann-ajah.web.id">CDN YANN<span>Upload file, dapat link</span></a>
+          <a class="tile" href="/panel" data-link="panel" hidden>Dev Panel<span>Kelola web API</span></a>
+        </div>
+      </section>
+    </main>
+    <footer class="footer">Yannz API · <a href="https://cdn.yann-ajah.web.id">CDN</a></footer>
+  </div>
+</body>
+</html>

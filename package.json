@@ -1,34 +1,20 @@
 {
-  "name": "rest-api-2026",
+  "name": "yannz-api",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "commonjs",
+  "engines": { "node": ">=20" },
   "scripts": {
     "dev": "node index.js",
     "start": "node index.js",
-    "build": "echo 'Build Complete'",
-    "lint": "node tools/lint.js",
-    "test": "node --test tests/*.test.js tests/integration/*.test.js",
-    "test:integration": "node --test --test-concurrency=1 tests/integration/*.test.js",
-    "obfuscate": "node tools/obfuscate.js"
+    "build": "echo 'Build Complete'"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.133.0",
-    "@napi-rs/canvas": "^1.0.10",
     "@neondatabase/serverless": "^1.0.2",
-    "aws4fetch": "^1.0.20",
-    "axios": "^1.18.1",
-    "chalk": "^4.1.2",
-    "cors": "^2.8.6",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "express-rate-limit": "^8.5.2",
     "google-auth-library": "^10.9.1",
-    "nodemailer": "^10.0.15",
-    "qrcode": "^1.5.4"
-  },
-  "devDependencies": {
-    "javascript-obfuscator": "^4.1.1",
-    "pg": "^8.23.1"
+    "nodemailer": "^10.0.15"
   }
 }

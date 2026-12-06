@@ -11,11 +11,12 @@ const email = require('../services/emailService');
 const audit = require('../services/auditService');
 const { classifyDatabaseError } = require('../lib/authErrors');
 const turnstile = require('../services/turnstileService');
+const { issueSession } = require('../lib/session');
 
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const GENERIC_SENT = 'Kalau email itu terdaftar, kodenya udah dikirim. Cek inbox atau folder spam ya.';
 
-module.exports = function authRouter({ issueSession }) {
+module.exports = function authRouter() {
   const router = express.Router();
   const fail = (res, status, error, message, extra = {}) => res.status(status).json({ success: false, error, message, ...extra });
   const ip = req => (req.ip || '').replace(/^::ffff:/, '').slice(0, 45) || null;

@@ -1,459 +1,77 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0b0b0c">
-  <title>Masuk — Yannz API</title>
-  <link rel="icon" id="favicon" type="image/png" href="/assets/favicon.png?v=2"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=2">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <style>
-    :root{--bg:#0b0b0c;--surface:#141416;--dot:#1f1f23;--edge-soft:#3f3f46;--faint:#8b8b93;--accent:#c8202f;--red-deep:#a3172a;--blood:#c8202f;--blood-deep:#a3172a;--paper:#141416;--cream:#0b0b0c;--ink:#f4f4f5;--yellow:#c8202f;--blue:#a1a1aa;--green:#d4d4d8;--muted:#a1a1aa;--line:3px solid #d4d4d8;--shadow:8px 9px 0 #3f3f46;--edge:#d4d4d8;--drop:#3f3f46;--accent-ink:#ffffff;--surface-2:#1b1b1e}
-    *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Outfit,sans-serif;color:var(--ink);background:var(--cream)}
-    body{background-image:radial-gradient(var(--dot) 1.15px,transparent 1.15px);background-size:22px 22px;overflow-x:hidden}
-    button,input{font:inherit}button{cursor:pointer}
-        .layout{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(420px,.85fr);position:relative}
-    .visual{min-height:100vh;border-right:var(--line);padding:34px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;background:linear-gradient(145deg,var(--surface),var(--bg))}
-    .brand{display:flex;align-items:center;gap:12px;font-family:'Space Grotesk';font-weight:700;letter-spacing:-.03em;font-size:18px;position:relative;z-index:3}
-    .brand-mark{width:44px;height:44px;border:var(--line);background:var(--yellow);display:grid;place-items:center;box-shadow:4px 4px 0 var(--drop);border-radius:12px}
-    .brand-mark svg{width:22px;height:22px;stroke-width:2.7}
-    .visual-copy{max-width:650px;position:relative;z-index:3;margin-top:auto;margin-bottom:50px}
-    .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:8px 11px;border:2px solid var(--edge);background:var(--paper);box-shadow:3px 3px 0 var(--drop);border-radius:999px;font:500 10px 'DM Mono';text-transform:uppercase;letter-spacing:.13em}
-    .eyebrow i{width:12px;height:12px}
-    h1{font:700 clamp(48px,7vw,92px)/.92 'Space Grotesk';letter-spacing:-.07em;margin:20px 0 20px;max-width:760px}
-    .visual-copy p{font-size:15px;line-height:1.65;color:var(--muted);max-width:590px;margin:0}
-    .visual-footer{display:flex;justify-content:space-between;gap:16px;font:500 10px 'DM Mono';text-transform:uppercase;letter-spacing:.1em;position:relative;z-index:3}
-    .visual-footer span:last-child{color:var(--muted)}
-    .stage{position:absolute;width:min(54vw,620px);height:min(54vw,620px);right:3%;top:10%;opacity:.9;perspective:1100px;pointer-events:none}
-    .orb{position:absolute;left:50%;top:50%;width:210px;height:210px;transform:translate(-50%,-50%);transform-style:preserve-3d;animation:float 5.5s ease-in-out infinite}
-    .cube{position:absolute;inset:35px;transform-style:preserve-3d;animation:cube 13s linear infinite}
-    .face{position:absolute;inset:0;border:3px solid var(--edge);background:rgba(255,255,255,.04);box-shadow:5px 5px 0 rgba(0,0,0,.35);backface-visibility:visible}
-    .front{transform:translateZ(75px)}.back{transform:rotateY(180deg) translateZ(75px)}.right{transform:rotateY(90deg) translateZ(75px)}.left{transform:rotateY(-90deg) translateZ(75px)}.top{transform:rotateX(90deg) translateZ(75px)}.bottom{transform:rotateX(-90deg) translateZ(75px)}
-    .ring{position:absolute;left:50%;top:50%;border:2px solid var(--edge);border-radius:50%;transform-style:preserve-3d}
-    .r1{width:430px;height:150px;transform:translate(-50%,-50%) rotateX(65deg) rotateZ(12deg);animation:ring1 9s linear infinite}.r2{width:370px;height:130px;transform:translate(-50%,-50%) rotateY(70deg) rotateZ(-20deg);border-style:dashed;animation:ring2 12s linear infinite}.r3{width:520px;height:190px;transform:translate(-50%,-50%) rotateX(75deg) rotateZ(-35deg);border-width:1px;animation:ring1 15s linear infinite reverse}
-    .dot{position:absolute;width:10px;height:10px;background:var(--yellow);border:2px solid var(--edge);border-radius:50%;box-shadow:2px 2px 0 var(--drop);animation:drift 4s ease-in-out infinite}.d1{left:18%;top:27%}.d2{right:20%;top:37%;animation-delay:-1.3s}.d3{left:28%;bottom:22%;animation-delay:-2.2s}.d4{right:12%;bottom:18%;animation-delay:-.7s}
-    .login{display:flex;align-items:center;justify-content:center;padding:30px;background:var(--paper);position:relative;z-index:4}
-    .panel{width:min(100%,430px)}
-    .panel-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px}.panel-label{font:500 10px 'DM Mono';letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
-    .secure{display:inline-flex;gap:6px;align-items:center;font:500 9px 'DM Mono';padding:7px 9px;border:2px solid var(--edge);border-radius:999px;background:var(--surface-2);box-shadow:2px 2px 0 var(--drop)}.secure i{width:12px;height:12px;color:var(--edge)}
-    .panel h2{font:700 42px/1 'Space Grotesk';letter-spacing:-.06em;margin:0 0 9px}.panel-sub{color:var(--muted);font-size:13px;line-height:1.55;margin:0 0 27px}
-    .field{margin-bottom:15px}.field label{display:block;font:600 10px 'DM Mono';letter-spacing:.12em;text-transform:uppercase;margin:0 0 7px}
-    .input-wrap{position:relative}.input-wrap i{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--faint);pointer-events:none}.input-wrap input{width:100%;height:52px;border:var(--line);border-radius:12px;background:var(--paper);padding:0 44px;color:var(--ink);outline:none;box-shadow:3px 3px 0 var(--edge-soft);transition:.18s ease}.input-wrap input:focus{box-shadow:5px 5px 0 var(--yellow);transform:translate(-1px,-1px)}
-    .toggle-pass{position:absolute;right:9px;top:50%;transform:translateY(-50%);border:0;background:transparent;width:34px;height:34px;display:grid;place-items:center;color:var(--muted)}.toggle-pass i{position:static;transform:none;width:17px;height:17px}
-    .submit{width:100%;height:54px;border:var(--line);border-radius:12px;background:var(--yellow);box-shadow:5px 6px 0 var(--drop);font:700 12px 'DM Mono';letter-spacing:.12em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:10px;transition:.18s ease;margin-top:5px}.submit:hover{transform:translate(-2px,-2px);box-shadow:7px 8px 0 var(--drop);background:var(--paper)}.submit:active{transform:translate(2px,2px);box-shadow:2px 3px 0 var(--drop)}.submit i{width:17px}
-    .divider{display:flex;align-items:center;gap:10px;margin:23px 0;color:var(--faint);font:500 9px 'DM Mono';text-transform:uppercase}.divider:before,.divider:after{content:"";height:1px;background:var(--edge-soft);flex:1}
-    .google{width:100%;height:52px;border:2px solid var(--edge);border-radius:12px;background:var(--paper);box-shadow:3px 4px 0 var(--drop);display:flex;align-items:center;justify-content:center;gap:10px;font:600 11px 'DM Mono';transition:.18s}.google:hover{transform:translate(-1px,-1px);box-shadow:5px 6px 0 var(--drop)}.google-icon{width:21px;height:21px;display:grid;place-items:center;border:2px solid var(--edge);border-radius:50%;font:800 12px Arial;background:var(--paper)}
-    .oauth-note{font-size:10px;color:var(--faint);text-align:center;line-height:1.5;margin:10px 0 0}.message{min-height:18px;font-size:11px;margin:10px 0 0;color:var(--ui-bad,#fca5a5)}.message.ok{color:#86efac}
-    .meta{display:flex;justify-content:space-between;align-items:center;margin-top:25px;font:500 9px 'DM Mono';color:var(--faint)}.meta a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-    .loading{position:fixed;inset:0;background:var(--cream);z-index:100;display:grid;place-items:center;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility .35s}.loading.show{opacity:1;visibility:visible}.load-card{width:min(90vw,500px);text-align:center}.load-scene{height:250px;position:relative;perspective:1000px}.load-core{position:absolute;left:50%;top:50%;width:90px;height:90px;transform:translate(-50%,-50%);transform-style:preserve-3d;animation:core 3s ease-in-out infinite}.load-core span{position:absolute;inset:0;border:3px solid var(--edge);background:rgba(255,255,255,.07);box-shadow:5px 5px 0 var(--drop)}.load-core span:nth-child(2){transform:rotateX(60deg) rotateZ(30deg)}.load-core span:nth-child(3){transform:rotateY(60deg) rotateZ(30deg)}.load-orbit{position:absolute;left:50%;top:50%;border:2px solid var(--edge);border-radius:50%;transform-style:preserve-3d}.lo1{width:260px;height:90px;transform:translate(-50%,-50%) rotateX(65deg);animation:spin 2.8s linear infinite}.lo2{width:220px;height:70px;transform:translate(-50%,-50%) rotateY(68deg);animation:spin 3.6s linear infinite reverse}.load-dot{position:absolute;width:9px;height:9px;border:2px solid var(--edge);background:var(--yellow);border-radius:50%;left:50%;top:50%;transform-origin:0 0;animation:particle 2.4s linear infinite}.load-dot:nth-child(5){animation-delay:-.6s}.load-dot:nth-child(6){animation-delay:-1.2s}.load-dot:nth-child(7){animation-delay:-1.8s}
-    /* Loading screen: the scythe with a crimson aura and a sheen sweeping across it */
-    .load-scene .load-aura{position:absolute;left:50%;top:50%;width:240px;height:240px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--scythe-fx,#c8202f) 42%,transparent),color-mix(in srgb,var(--scythe-fx,#c8202f) 0%,transparent) 68%);animation:aura 1.8s ease-in-out infinite}
-    .load-mark{position:absolute;left:50%;top:50%;width:142px;height:220px;transform:translate(-50%,-50%);animation:markfloat 3s ease-in-out infinite}
-    .load-mark img{display:block;width:100%;height:100%;filter:drop-shadow(0 0 14px color-mix(in srgb,var(--scythe-fx,#c8202f) 45%,transparent))}
-    .load-sheen{position:absolute;inset:0;-webkit-mask:url(/assets/scythe-mark.webp) center/contain no-repeat;mask:url(/assets/scythe-mark.webp) center/contain no-repeat;background:linear-gradient(100deg,transparent 38%,color-mix(in srgb,var(--scythe-fx,#c8202f) 95%,transparent) 50%,transparent 62%) 0 0/300% 100%;mix-blend-mode:screen;animation:sheen 1.6s linear infinite}
-    @keyframes aura{50%{transform:translate(-50%,-50%) scale(1.15);opacity:.7}}@keyframes markfloat{50%{transform:translate(-50%,-54%)}}@keyframes sheen{from{background-position:100% 0}to{background-position:0 0}}
-    @media (prefers-reduced-motion:reduce){.load-scene .load-aura,.load-mark,.load-sheen{animation:none}}
-    .loading h3{font:700 28px 'Space Grotesk';letter-spacing:-.04em;margin:0}.loading p{font:500 10px 'DM Mono';text-transform:uppercase;letter-spacing:.15em;color:var(--muted);margin:8px 0 20px}.progress{height:9px;border:2px solid var(--edge);background:var(--paper);box-shadow:3px 3px 0 var(--drop);overflow:hidden}.progress i{display:block;height:100%;width:0;background:var(--yellow);animation:progress .7s cubic-bezier(.2,.8,.2,1) forwards}.status-line{margin-top:12px;font:500 9px 'DM Mono';color:var(--faint);min-height:14px}
-    @keyframes cube{to{transform:rotateX(360deg) rotateY(360deg) rotateZ(360deg)}}@keyframes float{50%{transform:translate(-50%,-56%) rotateX(8deg) rotateY(-10deg)}}@keyframes ring1{to{transform:translate(-50%,-50%) rotateX(65deg) rotateZ(372deg)}}@keyframes ring2{to{transform:translate(-50%,-50%) rotateY(70deg) rotateZ(-380deg)}}@keyframes drift{50%{transform:translate(22px,-18px) scale(1.25)}}@keyframes core{50%{transform:translate(-50%,-50%) rotateX(25deg) rotateY(35deg) scale(1.05)}}@keyframes spin{to{transform:translate(-50%,-50%) rotateZ(360deg) rotateX(65deg)}}@keyframes particle{to{transform:rotate(360deg) translateX(115px)}}@keyframes progress{to{width:100%}}
-    @media(max-width:900px){.layout{grid-template-columns:1fr}.visual{min-height:520px;border-right:0;border-bottom:var(--line);padding:24px}.stage{width:500px;height:500px;right:-140px;top:0;opacity:.55}.visual-copy{margin-bottom:25px}.visual-copy h1{font-size:clamp(46px,13vw,74px)}.login{min-height:640px;padding:28px 22px}}
-    @media(max-width:520px){.visual{min-height:470px}.visual-footer{font-size:8px}.visual-footer span:last-child{display:none}.stage{width:380px;height:380px;right:-145px;top:20px}.orb{width:150px;height:150px}.cube{inset:27px}.face{border-width:2px}.front{transform:translateZ(52px)}.back{transform:rotateY(180deg) translateZ(52px)}.right{transform:rotateY(90deg) translateZ(52px)}.left{transform:rotateY(-90deg) translateZ(52px)}.top{transform:rotateX(90deg) translateZ(52px)}.bottom{transform:rotateX(-90deg) translateZ(52px)}.r1{width:290px;height:105px}.r2{width:250px;height:90px}.r3{width:330px;height:120px}.panel h2{font-size:36px}.panel-top{margin-bottom:22px}}
-    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
-
-    .scene3d{position:absolute;inset:0;z-index:1;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,#000 70%,transparent);mask-image:linear-gradient(to bottom,#000 70%,transparent)}
-    .scene3d canvas{display:block;width:100%!important;height:100%!important;opacity:0;transition:opacity 1.1s cubic-bezier(.2,.8,.2,1)}
-    .scene3d.is-ready canvas{opacity:1}
-    .stage{transition:opacity .8s ease}html.webgl-core .stage{opacity:0;visibility:hidden}
-    /* the soft shadow only helps on dark looks; on light paper it smudges the title */
-    html:not([data-ui-tone=light]) .visual-copy h1{text-shadow:0 2px 30px rgba(0,0,0,.65)}
-    /* Calm CSS fallback: no dashed borders spinning, no bobbing (caused a shimmering "wave"). */
-    .r2{border-style:solid}.orb,.dot{animation:none}.cube{animation-duration:28s}.ring{animation-duration:30s!important}
-
-    .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border:2px solid var(--edge-soft);border-radius:14px;background:var(--surface-2);margin:0 0 24px}
-    .tabs button{border:0;border-radius:10px;padding:10px;background:transparent;color:var(--muted);font:600 11px 'DM Mono';letter-spacing:.1em;text-transform:uppercase}
-    .tabs button:hover{color:var(--ink)}.tabs button[aria-selected=true]{background:var(--yellow);color:var(--accent-ink);box-shadow:3px 3px 0 var(--drop)}
-    .tabs[hidden]{display:none}
-    .view{animation:viewIn .32s cubic-bezier(.2,.8,.2,1) both}.view[hidden]{display:none}
-    @keyframes viewIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-    .field label{color:var(--muted)}
-    .input-wrap input{background:var(--surface-2);color:var(--ink);border:2px solid var(--edge-soft);box-shadow:none}
-    .input-wrap input::placeholder,.code-input::placeholder{color:#71717a}
-    .input-wrap input:focus{border-color:var(--edge);box-shadow:4px 4px 0 var(--drop);background:var(--dot)}
-    .input-wrap input:-webkit-autofill{-webkit-text-fill-color:var(--ink);-webkit-box-shadow:0 0 0 40px var(--surface-2) inset;caret-color:var(--ink)}
-    .toggle-pass{color:var(--muted)}.toggle-pass:hover{color:var(--ink)}
-    .code-input{width:100%;height:60px;border:2px solid var(--edge-soft);border-radius:12px;background:var(--surface-2);color:var(--ink);text-align:center;font:700 28px 'DM Mono',ui-monospace,monospace;letter-spacing:.5em;padding-left:.5em;outline:none;transition:.18s ease}
-    .code-input:focus{border-color:var(--edge);box-shadow:4px 4px 0 var(--drop)}
-    .form-row{display:flex;justify-content:space-between;align-items:center;margin:-2px 0 14px;min-height:20px}.view .submit+.form-row{margin:14px 0 0}
-    .link{border:0;background:none;padding:2px 0;color:var(--muted);font:500 11px 'DM Mono';text-decoration:underline;text-underline-offset:3px;cursor:pointer}.link:hover{color:var(--ink)}.link:disabled{opacity:.5;cursor:default;text-decoration:none}
-    .hint{color:var(--muted);font-size:13px;line-height:1.55;margin:0 0 16px}.hint b{color:var(--ink)}
-    .submit[aria-busy=true]{pointer-events:none;opacity:.75}.submit[aria-busy=true] span::after{content:'';display:inline-block;width:12px;height:12px;margin-left:10px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-2px;animation:spin2 .7s linear infinite}
-    @keyframes spin2{to{transform:rotate(360deg)}}
-    .message{margin:12px 0 0}.message:empty{display:none}
-    .oauth .divider{margin:22px 0 16px}.oauth[hidden]{display:none}
-    .panel h2{transition:opacity .2s}
-  .layout>*,.panel,.view,.oauth{min-width:0}.panel{max-width:100%}
-  /* Our own Google button (logo + site style). Google's real button sits on top of it, invisible and
-     stretched to the same size, so a click still goes through Google Sign-In. */
-  .gbtn{position:relative}.gbtn #google-oauth{position:absolute;inset:0;opacity:.01;overflow:hidden;border-radius:12px}#google-oauth:empty{display:none}
-  #google-oauth>div{position:absolute;left:0;top:0;transform-origin:0 0}#google-oauth iframe{margin:0!important;display:block}
-  .gbtn.gis .google{pointer-events:none}.gbtn.gis:focus-within .google{outline:2px solid var(--ink);outline-offset:3px}
-  .google{font:600 13px 'Outfit',sans-serif;letter-spacing:0;text-transform:none}.google-icon{width:30px;height:30px;display:grid;place-items:center;border:0!important;border-radius:8px;background:#fff!important;box-shadow:0 0 0 1px rgba(0,0,0,.12)}#google-fallback{text-decoration:none;color:inherit}#google-fallback[hidden]{display:none}
-  
-    :root{color-scheme:dark}::selection{background:var(--ink);color:var(--bg)}
-    :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-    ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--edge-soft);border-radius:8px}
-    a,button,summary{transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s cubic-bezier(.2,.8,.2,1),background .16s cubic-bezier(.2,.8,.2,1),color .16s cubic-bezier(.2,.8,.2,1),border-color .16s cubic-bezier(.2,.8,.2,1)}
-    @keyframes enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-
-    .brand-mark,.submit,.google,.dot,.load-dot,.progress i{color:var(--accent-ink)}
-    .brand-mark{border-color:var(--yellow)}
-    .submit:hover{background:var(--ink)}
-    .google{background:var(--yellow);border-color:var(--yellow);font-weight:700}.google:hover{background:var(--ink)}
-    .google-icon{border-color:var(--accent-ink);background:var(--yellow);color:var(--accent-ink)}
-    .visual{background:linear-gradient(145deg,var(--surface),var(--bg))}.login{background:var(--login-bg,#101012)}
-    .eyebrow,.secure{background:var(--surface-2)}
-    .panel{animation:enter .45s cubic-bezier(.2,.8,.2,1) both}
-    .meta a{color:var(--ink)}
-    #google-fallback{color:var(--accent-ink)}
-
-    /* crimson accent, used sparingly */
-    ::selection{background:var(--blood);color:#fff}:focus-visible{outline-color:var(--blood)}.brand-mark{box-shadow:4px 4px 0 var(--drop)}.submit:hover{background:var(--blood-deep);color:#fff;border-color:var(--edge)}.tabs button[aria-selected=true]{box-shadow:3px 3px 0 var(--drop)}.eyebrow::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--blood)}
-  
-    /* The Google button takes the same colours as MASUK, so it follows Custom UI (look + colour); the
-       Google logo keeps its own colours on a small white tile. */
-    .brand-mark,.submit{border-color:var(--edge)}
-    .google{background:var(--yellow);border:var(--line);color:var(--accent-ink);box-shadow:5px 6px 0 var(--drop)}.google:hover,.gbtn.gis:hover .google{background:var(--blood-deep);color:var(--accent-ink);border-color:var(--edge);transform:translate(-2px,-2px);box-shadow:7px 8px 0 var(--drop)}#google-fallback{color:var(--accent-ink)}
-  </style>
-  <script src="/assets/i18n.js"></script>
-  <script src="/assets/human-check.js"></script>
-  <script src="/assets/ui-theme.js"></script>
-  <script src="/assets/scythe-color.js"></script>
-  <script defer src="/assets/announce.js"></script>
-  <style>.visual-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;position:relative;z-index:3}</style>
-  <link rel="preload" href="/assets/scythe.glb" as="fetch" type="model/gltf-binary" crossorigin>
-  <style>.turnstile{margin:14px 0 2px;min-height:65px}.turnstile[hidden]{display:none}.oauth.ts-locked #google-oauth{pointer-events:none}.oauth.ts-locked #google-fallback{pointer-events:none;opacity:.4;filter:grayscale(1)}.ts-note{font:500 10px 'DM Mono',monospace;color:var(--muted);margin:8px 0 0;text-align:center}.ts-note[hidden]{display:none}</style>
-  <!-- Hide the CSS fallback while the 3D scythe loads; scene3d.js brings it back if 3D fails. -->
-  <script>document.documentElement.classList.add('scene-pending');setTimeout(function(){document.documentElement.classList.remove('scene-pending')},20000)</script>
-  <style>html.scene-pending .stage{opacity:0;visibility:hidden}</style>
-  <style>#slash-intro{position:fixed;inset:0;z-index:300;background:var(--bg);pointer-events:none;animation:slash-fallback .4s ease 2.8s forwards}@keyframes slash-fallback{to{opacity:0;visibility:hidden}}@media (prefers-reduced-motion:reduce){#slash-intro{display:none}}</style>
-  <script defer src="/assets/slash-intro.js?v=4"></script>
-  <script defer src="/assets/scene3d.js?v=10"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <title>Masuk · Yannz API</title>
+  <link rel="icon" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/login.js" defer></script>
 </head>
 <body>
-<div id="slash-intro" aria-hidden="true"></div>
-<div class="layout">
-  <section class="visual">
-    <div class="visual-top"><div class="brand"><span class="brand-mark"><i data-lucide="orbit"></i></span><span id="brand-name">Yannz API</span></div><div data-lang-switch></div></div>
-    <div class="scene3d" data-scene3d="core" aria-hidden="true"></div>
-    <div class="stage" aria-hidden="true"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="orb"><div class="cube"><span class="face front"></span><span class="face back"></span><span class="face right"></span><span class="face left"></span><span class="face top"></span><span class="face bottom"></span></div></div><span class="dot d1"></span><span class="dot d2"></span><span class="dot d3"></span><span class="dot d4"></span></div>
-    <div class="visual-copy">
-      <span class="eyebrow"><i data-lucide="terminal"></i> Developer gateway</span>
-      <h1>Bikin cepet.<br>Rilis rapi.</h1>
-      <p>Workspace simpel buat jelajahi endpoint, tes integrasi, dan ngubah ide jadi kode yang jalan, tanpa ribet.</p>
-    </div>
-    <div class="visual-footer"><span>YANNZ / API PLATFORM</span><span>GAMPANG · CEPAT · SIAP PAKAI</span></div>
-  </section>
-  <section class="login">
-    <div class="panel">
-      <div class="panel-top"><span class="panel-label">Akses akun</span><span class="secure"><i data-lucide="shield-check"></i> Sesi aman</span></div>
-      <div class="tabs" role="tablist" aria-label="Pilih masuk atau daftar">
-        <button type="button" role="tab" data-tab="login" aria-selected="true">Masuk</button>
-        <button type="button" role="tab" data-tab="register" aria-selected="false">Daftar</button>
+  <main class="login-wrap">
+    <div class="glass login-card">
+      <div class="login-head">
+        <img src="/assets/favicon.png" alt="" width="64" height="64">
+        <h1>Yannz API</h1>
+        <p class="muted small-text" data-part="subtitle">Masuk untuk lanjut</p>
       </div>
-      <h2 id="panel-title">Selamat datang lagi.</h2>
-      <p class="panel-sub" id="panel-sub">Masuk pakai email &amp; sandi, atau lanjut pakai Google.</p>
-      <div id="human-box"></div>
 
-      <form class="view" id="view-login" data-view="login" novalidate>
-        <div class="field"><label for="login-email">Email</label><div class="input-wrap"><i data-lucide="mail"></i><input id="login-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div></div>
-        <div class="field"><label for="login-password">Sandi</label><div class="input-wrap"><i data-lucide="lock-keyhole"></i><input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Sandi kamu" required><button class="toggle-pass" type="button" data-toggle-pass aria-label="Tampilkan sandi"><i data-lucide="eye"></i></button></div></div>
-        <div class="form-row"><span></span><button type="button" class="link" data-go="forgot">Lupa sandi?</button></div>
-        <button class="submit" type="submit"><span>Masuk</span><i data-lucide="arrow-up-right"></i></button>
-      </form>
-
-      <form class="view" id="view-register" data-view="register" novalidate hidden>
-        <div class="field"><label for="register-name">Nama</label><div class="input-wrap"><i data-lucide="user-round"></i><input id="register-name" name="name" type="text" autocomplete="name" placeholder="Nama kamu" maxlength="80" required></div></div>
-        <div class="field"><label for="register-email">Email</label><div class="input-wrap"><i data-lucide="mail"></i><input id="register-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div></div>
-        <div class="field"><label for="register-password">Sandi</label><div class="input-wrap"><i data-lucide="lock-keyhole"></i><input id="register-password" name="password" type="password" autocomplete="new-password" placeholder="Minimal 8 karakter, huruf &amp; angka" required><button class="toggle-pass" type="button" data-toggle-pass aria-label="Tampilkan sandi"><i data-lucide="eye"></i></button></div></div>
-        <div class="field"><label for="register-confirm">Ulangi sandi</label><div class="input-wrap"><i data-lucide="lock-keyhole"></i><input id="register-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="Ketik ulang sandi" required><button class="toggle-pass" type="button" data-toggle-pass aria-label="Tampilkan sandi"><i data-lucide="eye"></i></button></div></div>
-        <button class="submit" type="submit"><span>Bikin akun</span><i data-lucide="arrow-up-right"></i></button>
-      </form>
-
-      <form class="view" id="view-verify" data-view="verify" novalidate hidden>
-        <p class="hint">Kode 6 digit udah dikirim ke <b class="target-email" data-no-i18n></b>. Cek folder spam juga ya.</p>
-        <div class="field"><label for="verify-code">Kode verifikasi</label><input class="code-input" id="verify-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" required></div>
-        <button class="submit" type="submit"><span>Verifikasi &amp; masuk</span><i data-lucide="arrow-up-right"></i></button>
-        <div class="form-row"><button type="button" class="link" data-go="login">← Balik</button><button type="button" class="link" data-resend="verify">Kirim ulang kode</button></div>
-      </form>
-
-      <form class="view" id="view-forgot" data-view="forgot" novalidate hidden>
-        <div class="field"><label for="forgot-email">Email akun</label><div class="input-wrap"><i data-lucide="mail"></i><input id="forgot-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div></div>
-        <button class="submit" type="submit"><span>Kirim kode</span><i data-lucide="send"></i></button>
-        <div class="form-row"><button type="button" class="link" data-go="login">← Balik ke halaman masuk</button><span></span></div>
-      </form>
-
-      <form class="view" id="view-reset" data-view="reset" novalidate hidden>
-        <p class="hint">Masukin kode dari email <b class="target-email" data-no-i18n></b> dan sandi baru kamu.</p>
-        <div class="field"><label for="reset-code">Kode reset</label><input class="code-input" id="reset-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" required></div>
-        <div class="field"><label for="reset-password">Sandi baru</label><div class="input-wrap"><i data-lucide="lock-keyhole"></i><input id="reset-password" name="password" type="password" autocomplete="new-password" placeholder="Minimal 8 karakter, huruf &amp; angka" required><button class="toggle-pass" type="button" data-toggle-pass aria-label="Tampilkan sandi"><i data-lucide="eye"></i></button></div></div>
-        <div class="field"><label for="reset-confirm">Ulangi sandi baru</label><div class="input-wrap"><i data-lucide="lock-keyhole"></i><input id="reset-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="Ketik ulang sandi" required><button class="toggle-pass" type="button" data-toggle-pass aria-label="Tampilkan sandi"><i data-lucide="eye"></i></button></div></div>
-        <button class="submit" type="submit"><span>Simpan sandi baru</span><i data-lucide="check"></i></button>
-        <div class="form-row"><button type="button" class="link" data-go="forgot">← Ganti email</button><button type="button" class="link" data-resend="reset">Kirim ulang kode</button></div>
-      </form>
-
-      <div id="cf-turnstile" class="turnstile" hidden></div>
-      <div id="message" class="message" role="status" aria-live="polite"></div>
-
-      <div class="oauth" id="oauth-block">
-        <div class="divider"><span>atau</span></div>
-        <div class="gbtn" id="google-wrap">
-          <a class="google" id="google-fallback" href="/auth/google"><span class="google-icon"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span><span>Lanjutkan dengan Google</span></a>
-          <div id="google-oauth"></div>
-        </div>
-        <p class="ts-note" id="ts-note" hidden>Selesain verifikasi di atas dulu buat lanjut pakai Google.</p>
-        <div id="google-message" class="message" aria-live="polite"></div>
+      <div class="tabs" data-part="mode-tabs">
+        <button type="button" class="active" data-mode="login">Masuk</button>
+        <button type="button" data-mode="register">Daftar</button>
       </div>
-      <div class="meta"><span>Sistem login: siap</span><a href="/api">Dokumentasi API</a></div>
+
+      <form data-form="login" novalidate>
+        <label class="field">Email<input class="input" name="email" type="email" autocomplete="email" required></label>
+        <label class="field">Sandi<input class="input" name="password" type="password" autocomplete="current-password" required></label>
+        <div class="row space-between small-text"><span></span><button type="button" class="link-button" data-mode-link="forgot">Lupa sandi?</button></div>
+      </form>
+
+      <form data-form="register" novalidate hidden>
+        <label class="field">Nama<input class="input" name="name" autocomplete="name" maxlength="80" required></label>
+        <label class="field">Email<input class="input" name="email" type="email" autocomplete="email" required></label>
+        <label class="field">Sandi (min. 8, ada huruf dan angka)<input class="input" name="password" type="password" autocomplete="new-password" required></label>
+      </form>
+
+      <form data-form="verify" novalidate hidden>
+        <p class="muted small-text">Masukkan 6 angka yang dikirim ke <b data-part="verify-email"></b>.</p>
+        <label class="field">Kode verifikasi<input class="input" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
+        <div class="row space-between small-text"><button type="button" class="link-button" data-action="resend">Kirim ulang kode</button><button type="button" class="link-button" data-mode-link="login">Kembali</button></div>
+      </form>
+
+      <form data-form="forgot" novalidate hidden>
+        <p class="muted small-text">Kami kirim kode ke email kamu untuk membuat sandi baru.</p>
+        <label class="field">Email<input class="input" name="email" type="email" autocomplete="email" required></label>
+        <div class="small-text"><button type="button" class="link-button" data-mode-link="login">Kembali ke Masuk</button></div>
+      </form>
+
+      <form data-form="reset" novalidate hidden>
+        <p class="muted small-text">Kode sudah dikirim ke <b data-part="reset-email"></b>.</p>
+        <label class="field">Kode<input class="input" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
+        <label class="field">Sandi baru<input class="input" name="password" type="password" autocomplete="new-password" required></label>
+        <div class="small-text"><button type="button" class="link-button" data-mode-link="login">Kembali ke Masuk</button></div>
+      </form>
+
+      <div class="turnstile-box" data-part="turnstile"></div>
+      <button type="button" class="button wide" data-action="submit">Masuk</button>
+      <p class="message" data-part="message" role="alert"></p>
+
+      <div data-part="google-area">
+        <div class="divider">atau</div>
+        <a class="button google-button" href="/auth/google" data-action="google">
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+          Masuk dengan Google
+        </a>
+      </div>
     </div>
-  </section>
-</div>
-<div class="loading" id="loading-screen" aria-hidden="true">
-  <div class="load-card">
-    <div class="load-scene"><div class="load-aura"></div><div class="load-mark"><img src="/assets/scythe-mark.webp" data-scythe-mark alt="" width="142" height="220"><span class="load-sheen"></span></div></div>
-    <h3>Lagi nyiapin workspace kamu</h3><p id="loading-copy">Ngecek sesi</p><div class="progress"><i></i></div><div class="status-line" id="status-line">Nyiapin koneksi aman...</div>
-  </div>
-</div>
-<script>
-  const $=s=>document.querySelector(s);
-  const brandName=$('#brand-name');
-  const message=$('#message');
-  window.lucide?.createIcons();
-  fetch('/api/set').then(r=>r.json()).then(s=>{brandName.textContent=s.webName||'Yannz API';document.title='Masuk — '+(s.apiTitle||s.webName||'Yannz API');}).catch(()=>{});
-  const oauthParam=new URLSearchParams(location.search).get('oauth');
-  if(oauthParam==='denied'){message.className='message';message.textContent='Login Google dibatalin.'}
-  if(oauthParam==='error'){message.className='message';message.textContent='Login Google gagal. Cek konfigurasi Google OAuth.'}
-  const authParam=new URLSearchParams(location.search).get('auth');
-  // Sent here from a page that needs an account (?next=/upload ...): say why, and go back there after sign-in.
-  const nextPage=(p=>/^\/[a-z0-9][a-z0-9/_-]{0,60}$/i.test(p||'')?p:'')(new URLSearchParams(location.search).get('next'));
-  const afterLogin=fallback=>nextPage||fallback||'/home';
-  const NEEDS_LOGIN=['/home','/keys','/profile','/upload','/custom-ui','/billing','/owner'];
-  if(nextPage)$('#google-fallback').href='/auth/google?next='+encodeURIComponent(nextPage);
-  if(authParam==='restricted'){message.className='message';message.textContent='Akun ini lagi dibatasi. Hubungi developer ya.'}
-  if(authParam==='account_missing'){message.className='message';message.textContent='Sesi kamu nggak valid. Login lagi ya.'}
-  if(authParam==='maintenance'){message.className='message';message.textContent='Website lagi maintenance. Selama maintenance, cuma developer yang bisa masuk.'}
-  if(/^\/(owner|developer)-login$/.test(location.pathname)&&!authParam){message.className='message';message.textContent='Login developer. Selama maintenance, cuma akun developer yang bisa masuk.'}
-  if(authParam==='turnstile'){message.className='message';message.textContent='Selesain verifikasi keamanan Cloudflare dulu, terus coba masuk lagi.'}
 
-
-  function showGoogleError(text){const el=$('#google-message');el.className='message';el.textContent=text;}
-  function startGoogleLoading(){
-    const screen=$('#loading-screen');screen.classList.add('show');screen.setAttribute('aria-hidden','false');
-    const copy=$('#loading-copy');const status=$('#status-line');
-    const steps=[['Ngecek akun','Cek sesi aman...'],['Memuat workspace','Masang modul API...'],['Sinkron gateway','Baca status layanan...'],['Hampir selesai','Workspace siap.']];
-    steps.forEach((step,i)=>setTimeout(()=>{copy.textContent=step[0];status.textContent=step[1]},i*170));
-  }
-  async function handleGoogleCredential(response){
-    if(!response?.credential){showGoogleError('Google nggak ngirim credential.');return;}
-    // Google sign-in also needs the Cloudflare check (the server refuses it otherwise).
-    if(ts.enabled&&!ts.token){showGoogleError('Selesain verifikasi Cloudflare dulu, terus klik Google lagi.');return;}
-    try{
-      message.className='message';message.textContent='';
-      const body={credential:response.credential};if(ts.enabled)body.turnstileToken=ts.token;
-      let r;
-      try{r=await fetch('/auth/google/credential',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
-      finally{if(ts.enabled)tsReset();}
-      const data=await r.json().catch(()=>({}));
-      if(!r.ok) throw new Error((data.message||'Login Google gagal.')+(data.error?` (${data.error})`:''));
-      startGoogleLoading();
-      setTimeout(()=>{location.href=afterLogin(data.redirect)},700);
-    }catch(err){showGoogleError(err.message||'Login Google gagal.');}
-  }
-  // The GSI script loads async; wait for it instead of failing on first paint.
-  function waitForGis(timeoutMs){
-    return new Promise((resolve,reject)=>{
-      const started=Date.now();
-      (function check(){
-        if(window.google?.accounts?.id) return resolve(window.google.accounts.id);
-        if(Date.now()-started>timeoutMs) return reject(new Error('Google Sign-In nggak bisa dimuat. Pakai tombol di atas aja.'));
-        setTimeout(check,100);
-      })();
-    });
-  }
-  const authConfig=fetch('/auth/config').then(r=>r.json()).catch(()=>({}));
-  async function initGoogle(){
-    try{
-      const cfg=await authConfig;
-      if(!cfg.configured||!cfg.clientId) throw new Error('Google OAuth belum di-setting di server.');
-      const gis=await waitForGis(8000);
-      gis.initialize({client_id:cfg.clientId,callback:handleGoogleCredential,auto_select:false,cancel_on_tap_outside:true});
-      const host=$('#google-oauth'),wrap=$('#google-wrap'),fallback=$('#google-fallback');
-      // Google's button is drawn invisibly over ours and stretched to exactly its size (it is an iframe
-      // we cannot style). Drawn again when the space changes (rotate / resize).
-      const room=()=>Math.floor(wrap.getBoundingClientRect().width)||Math.floor($('.panel').clientWidth)||300;
-      const fit=()=>{const box=host.firstElementChild;if(!box||!box.offsetWidth||!box.offsetHeight)return;
-        box.style.transform=`scale(${wrap.offsetWidth/box.offsetWidth},${wrap.offsetHeight/box.offsetHeight})`;};
-      new MutationObserver(fit).observe(host,{childList:true,subtree:true});
-      let drawn=0;
-      const draw=()=>{const w=Math.max(200,Math.min(400,room()));if(w!==drawn){drawn=w;host.innerHTML='';
-        gis.renderButton(host,{theme:'outline',size:'large',text:'continue_with',shape:'rectangular',logo_alignment:'left',width:w});}
-        setTimeout(fit,300);setTimeout(fit,1200);};
-      draw();
-      let t=null;addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(draw,200);});
-      wrap.classList.add('gis');fallback.setAttribute('tabindex','-1');fallback.setAttribute('aria-hidden','true');
-    }catch(err){showGoogleError(err.message);}
-  }
-  initGoogle();
-
-  // ---------------- email + password flows
-  const TITLES={
-    login:['Selamat datang lagi.','Masuk pakai email & sandi, atau lanjut pakai Google.'],
-    register:['Bikin akun.','Daftar gratis cukup pakai nama, email, dan sandi. Nanti kami kirim kode verifikasi ke email kamu.'],
-    verify:['Cek email kamu.','Satu langkah lagi: masukin kode verifikasi dari YannApi.'],
-    forgot:['Lupa sandi?','Masukin email akun kamu. Nanti kami kirim kode reset dari YannApi.'],
-    reset:['Bikin sandi baru.','Kodenya berlaku 15 menit dan cuma bisa dipakai sekali.']
-  };
-  // Sent here from a page that needs an account: the line under the title says so.
-  if(nextPage){TITLES.login[1]=nextPage==='/upload'?'Login pakai Google dulu buat akses CDN.':'Login dulu buat buka halaman itu.';$('#panel-sub').textContent=TITLES.login[1];}
-  let pendingEmail='';
-  function say(text,ok){message.className='message'+(ok?' ok':'');message.textContent=text||'';}
-  function show(view,opts={}){
-    if(opts.email!==undefined)pendingEmail=opts.email;
-    document.querySelectorAll('form.view').forEach(f=>{f.hidden=f.dataset.view!==view;});
-    document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===view)));
-    $('.tabs').hidden=!(view==='login'||view==='register');
-    $('#oauth-block').hidden=!(view==='login'||view==='register');
-    $('#panel-title').textContent=TITLES[view][0];$('#panel-sub').textContent=TITLES[view][1];
-    document.querySelectorAll('.target-email').forEach(el=>{el.textContent=pendingEmail;});
-    if(!opts.keepMessage)say('');
-    const first=document.querySelector(`form[data-view="${view}"] input`);
-    if(first&&!(view==='forgot'&&pendingEmail&&(first.value=pendingEmail)))setTimeout(()=>first.focus({preventScroll:true}),60);
-    if(history.replaceState)history.replaceState(null,'',view==='login'?location.pathname+location.search:'#'+view);
-  }
-  // ---------------- Cloudflare Turnstile (only when the server has keys configured)
-  const GATED=['/auth/login','/auth/register','/auth/email/verify','/auth/email/resend','/auth/password/forgot','/auth/password/reset'];
-  const ts={enabled:false,widget:null,token:''};
-  // The one entry check (services/humanCheckService.js): passed here once, it covers sign-in and every page.
-  const human={enabled:false,passed:true};
-  // Until the check passes, the Google button and link are locked.
-  function tsLock(){const locked=(ts.enabled&&!ts.token)||(human.enabled&&!human.passed);$('#oauth-block').classList.toggle('ts-locked',locked);$('#ts-note').hidden=!locked;}
-  function tsReset(){ts.token='';tsLock();try{window.turnstile.reset(ts.widget);}catch{}}
-  $('#google-fallback').addEventListener('click',e=>{
-    if(human.enabled&&!human.passed){e.preventDefault();return showGoogleError('Centang "Saya bukan robot" dulu ya.');}
-    if(!ts.enabled)return;
-    e.preventDefault();
-    if(!ts.token)return showGoogleError('Selesain verifikasi Cloudflare dulu ya.');
-    location.href='/auth/google?ts='+encodeURIComponent(ts.token)+(nextPage?'&next='+encodeURIComponent(nextPage):'');
-  });
-  authConfig.then(cfg=>{
-    if(cfg.human&&cfg.human.enabled){
-      human.enabled=true;human.passed=Boolean(cfg.human.passed);tsLock();
-      if(!human.passed)YannzHuman.box($('#human-box'),cfg.human.check).then(()=>{
-        human.passed=true;tsLock();
-        // Came here from another page (API Docs, Playground, ...): back there now. Pages that need an
-        // account (CDN, API Keys, ...) wait for sign-in instead, and the note saying so stays.
-        const next=new URLSearchParams(location.search).get('next');
-        if(nextPage&&NEEDS_LOGIN.includes(nextPage))return;
-        say('');
-        if(next&&/^\/(?!\/)/.test(next))location.href=next;
-      });
-      return;   // the entry check covers sign-in too: no second Cloudflare box
-    }
-    if(!cfg.turnstileSiteKey)return;
-    ts.enabled=true;tsLock();
-    const host=$('#cf-turnstile');host.hidden=false;
-    const s=document.createElement('script');
-    s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.async=true;
-    s.onload=()=>{ts.widget=window.turnstile.render(host,{sitekey:cfg.turnstileSiteKey,theme:'dark',size:'flexible',language:'id',
-      callback:t=>{ts.token=t;tsLock();},'expired-callback':()=>{ts.token='';tsLock();},'error-callback':()=>{ts.token='';tsLock();}});};
-    s.onerror=()=>say('Verifikasi Cloudflare gagal dimuat. Muat ulang halaman, terus coba lagi.');
-    document.head.appendChild(s);
-  });
-  async function post(path,body){
-    if(human.enabled&&!human.passed&&GATED.includes(path))return {ok:false,status:400,data:{error:'HUMAN_CHECK_REQUIRED',message:'Centang "Saya bukan robot" dulu ya.'}};
-    const gated=ts.enabled&&GATED.includes(path);
-    if(gated){
-      if(!ts.token)return {ok:false,status:400,data:{error:'TURNSTILE_REQUIRED',message:'Tunggu verifikasi keamanan Cloudflare selesai dulu, terus coba lagi.'}};
-      body={...body,turnstileToken:ts.token};
-    }
-    try{
-      const r=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      const data=await r.json().catch(()=>({}));
-      return {ok:r.ok,status:r.status,data};
-    }finally{
-      // Each token works once: get a fresh one for the next attempt.
-      if(gated)tsReset();
-    }
-  }
-  const errText=d=>(d.message||'Request gagal.')+(d.error?` (${d.error})`:'');
-  async function busy(form,fn){
-    const btn=form.querySelector('.submit');btn.setAttribute('aria-busy','true');btn.disabled=true;
-    try{await fn();}catch{say('Koneksinya bermasalah. Coba lagi ya.');}finally{btn.removeAttribute('aria-busy');btn.disabled=false;}
-  }
-  function enter(data){startGoogleLoading();setTimeout(()=>{location.href=afterLogin(data.redirect)},700);}
-  const strong=p=>p.length>=8&&/[A-Za-z]/.test(p)&&/[0-9]/.test(p);
-  const validEmail=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
-
-  document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.closest('[data-tab]');if(t)show(t.dataset.tab);});
-  document.addEventListener('click',e=>{
-    const go=e.target.closest('[data-go]');if(go){show(go.dataset.go,{email:go.dataset.go==='forgot'?($('#login-email').value.trim()||pendingEmail):pendingEmail});}
-    const eye=e.target.closest('[data-toggle-pass]');
-    if(eye){const input=eye.parentElement.querySelector('input');const showIt=input.type==='password';input.type=showIt?'text':'password';eye.setAttribute('aria-label',showIt?'Sembunyikan sandi':'Tampilkan sandi');eye.innerHTML='<i data-lucide="'+(showIt?'eye-off':'eye')+'"></i>';window.lucide?.createIcons();}
-  });
-
-  $('#view-login').addEventListener('submit',e=>{e.preventDefault();const f=e.target;const email=f.email.value.trim(),password=f.password.value;
-    if(!validEmail(email))return say('Masukin email yang valid ya.');if(!password)return say('Masukin sandi kamu.');
-    busy(f,async()=>{const r=await post('/auth/login',{email,password});
-      if(r.ok)return enter(r.data);
-      if(r.data.error==='EMAIL_NOT_VERIFIED'){show('verify',{email});return say('Email kamu belum diverifikasi. Masukin kodenya, atau klik "Kirim ulang kode".');}
-      say(errText(r.data));});
-  });
-  $('#view-register').addEventListener('submit',e=>{e.preventDefault();const f=e.target;const name=f.name.value.trim(),email=f.email.value.trim(),password=f.password.value;
-    if(name.length<2)return say('Nama minimal 2 karakter ya.');if(!validEmail(email))return say('Masukin email yang valid ya.');
-    if(!strong(password))return say('Sandi minimal 8 karakter, dan harus ada huruf sama angkanya.');if(password!==f.confirm.value)return say('Konfirmasi sandinya nggak sama.');
-    busy(f,async()=>{const r=await post('/auth/register',{name,email,password});
-      if(r.ok||r.data.verificationRequired){show('verify',{email,keepMessage:true});startCooldown('verify');return say(r.ok?r.data.message:errText(r.data),r.ok);}
-      say(errText(r.data));});
-  });
-  $('#view-verify').addEventListener('submit',e=>{e.preventDefault();const f=e.target;const code=f.code.value.replace(/\D/g,'');
-    if(code.length!==6)return say('Kodenya harus 6 angka.');
-    busy(f,async()=>{const r=await post('/auth/email/verify',{email:pendingEmail,code});if(r.ok)return enter(r.data);say(errText(r.data));});
-  });
-  $('#view-forgot').addEventListener('submit',e=>{e.preventDefault();const f=e.target;const email=f.email.value.trim();
-    if(!validEmail(email))return say('Masukin email yang valid ya.');
-    busy(f,async()=>{const r=await post('/auth/password/forgot',{email});
-      if(r.ok){show('reset',{email,keepMessage:true});startCooldown('reset');return say(r.data.message,true);}
-      say(errText(r.data));});
-  });
-  $('#view-reset').addEventListener('submit',e=>{e.preventDefault();const f=e.target;const code=f.code.value.replace(/\D/g,''),password=f.password.value;
-    if(code.length!==6)return say('Kodenya harus 6 angka.');if(!strong(password))return say('Sandi minimal 8 karakter, dan harus ada huruf sama angkanya.');
-    if(password!==f.confirm.value)return say('Konfirmasi sandinya nggak sama.');
-    busy(f,async()=>{const r=await post('/auth/password/reset',{email:pendingEmail,code,password});if(r.ok)return enter(r.data);say(errText(r.data));});
-  });
-
-  // Resend with a visible 60s cooldown (the server enforces the same limit).
-  const cooldowns={};
-  function startCooldown(kind){
-    const btn=document.querySelector(`[data-resend="${kind}"]`);let left=60;clearInterval(cooldowns[kind]);btn.disabled=true;
-    const tick=()=>{btn.textContent=left>0?`Kirim ulang (${left}s)`:'Kirim ulang kode';if(left--<=0){btn.disabled=false;clearInterval(cooldowns[kind]);}};
-    tick();cooldowns[kind]=setInterval(tick,1000);
-  }
-  document.addEventListener('click',async e=>{
-    const btn=e.target.closest('[data-resend]');if(!btn||btn.disabled)return;const kind=btn.dataset.resend;
-    const r=await post(kind==='verify'?'/auth/email/resend':'/auth/password/forgot',{email:pendingEmail}).catch(()=>null);
-    if(!r)return say('Koneksinya bermasalah. Coba lagi ya.');
-    say(r.ok?r.data.message:errText(r.data),r.ok);if(r.ok)startCooldown(kind);
-  });
-  document.querySelectorAll('.code-input').forEach(i=>i.addEventListener('input',()=>{i.value=i.value.replace(/\D/g,'').slice(0,6);}));
-
-  const start=location.hash.slice(1);
-  if(start==='register'||start==='forgot')show(start);
-  if(!window.__yannzAnnounce)fetch('/auth/me',{credentials:'same-origin',cache:'no-store'}).then(r=>{if(r.ok)location.replace(afterLogin())}).catch(()=>{});
-
-</script>
-<script src="/assets/music.js" defer></script>
-<script src="/assets/channel.js" defer></script>
+    <div class="glass section" data-part="announcement" hidden></div>
+    <div data-part="info-cards"></div>
+    <footer class="footer"><a href="/docs">Docs API</a></footer>
+  </main>
 </body>
 </html>

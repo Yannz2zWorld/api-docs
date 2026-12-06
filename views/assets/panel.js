@@ -1,0 +1,173 @@
+'use strict';
+// Dev Panel: Ringkasan, Pengguna (IP, lokasi, baterai, blokir), Endpoint, Pengaturan.
+(async function () {
+  const account = await YannApi.setupTopbar();
+  if (!account || !account.isOwner) return location.assign('/home');
+  YannApi.startPresence();
+
+  const findPart = (partName) => document.querySelector(`[data-part="${partName}"]`);
+  const ACTION_NAMES = {
+    login: 'Masuk', logout: 'Keluar', register: 'Daftar', login_failed: 'Gagal masuk', email_verify: 'Verifikasi email',
+    password_reset: 'Ganti sandi', ban_user: 'Blokir user', unban_user: 'Buka blokir', update_settings: 'Ubah pengaturan'
+  };
+  const loadedTabs = new Set();
+
+  // ---------- Tab ----------
+  function openTab(tabName) {
+    for (const tabButton of document.querySelectorAll('[data-tab]')) tabButton.classList.toggle('active', tabButton.dataset.tab === tabName);
+    for (const panelElement of document.querySelectorAll('[data-panel]')) panelElement.hidden = panelElement.dataset.panel !== tabName;
+    history.replaceState(null, '', '#' + tabName);
+    if (tabName === 'summary') loadSummary();
+    if (tabName === 'users' && !loadedTabs.has('users')) loadUsers();
+    if (tabName === 'endpoints' && !loadedTabs.has('endpoints')) loadEndpoints();
+    if (tabName === 'settings' && !loadedTabs.has('settings')) loadSettings();
+    loadedTabs.add(tabName);
+  }
+  for (const tabButton of document.querySelectorAll('[data-tab]')) tabButton.addEventListener('click', () => openTab(tabButton.dataset.tab));
+
+  // ---------- Ringkasan ----------
+  let summaryData = null;
+  async function readSummary() {
+    const summaryResult = await YannApi.request('/panel/api/summary');
+    if (!summaryResult.ok) {
+      YannApi.showToast(summaryResult.data.message || 'Ringkasan gagal dimuat.');
+      return null;
+    }
+    summaryData = summaryResult.data;
+    return summaryData;
+  }
+
+  async function loadSummary() {
+    const summary = await readSummary();
+    if (!summary) return;
+    const statTiles = [
+      ['Total pengguna', summary.totalUsers],
+      ['Aktif 24 jam', summary.activeToday],
+      ['Daftar hari ini', summary.newToday],
+      ['Diblokir', summary.bannedUsers],
+      ['Endpoint', summary.endpointCount]
+    ];
+    findPart('stats').innerHTML = statTiles.map(([labelText, numberValue]) =>
+      `<div class="tile"><div class="stat-number">${Number(numberValue) || 0}</div><div class="stat-label">${labelText}</div></div>`).join('');
+    findPart('maintenance-state').innerHTML = summary.maintenance.enabled
+      ? '<span class="badge danger">Maintenance aktif</span>'
+      : '<span class="badge good">Web normal</span>';
+    findPart('activity').innerHTML = summary.recentActivity.length
+      ? summary.recentActivity.map((activity) => `
+          <div class="activity">
+            <span><b>${YannApi.escapeText(ACTION_NAMES[activity.action] || activity.action)}</b> · ${YannApi.escapeText(activity.email)}${activity.ip ? ` <span class="muted">· ${YannApi.escapeText(activity.ip)}</span>` : ''}</span>
+            <span class="muted small-text">${YannApi.timeAgo(activity.at)}</span>
+          </div>`).join('')
+      : '<div class="empty">Belum ada aktivitas.</div>';
+  }
+
+  // ---------- Pengguna ----------
+  let searchTimer = null;
+  function makeMetaRow(labelText, valueText) {
+    return `<div class="meta-row"><dt>${labelText}</dt><dd>${YannApi.escapeText(valueText || '-')}</dd></div>`;
+  }
+
+  function makeUserCard(user) {
+    const locationText = user.country ? [user.region, YannApi.countryName(user.country)].filter(Boolean).join(', ') : '-';
+    const statusBadge = user.status === 'banned' ? '<span class="badge danger">Diblokir</span>' : '<span class="badge good">Aktif</span>';
+    const actionButton = user.isOwner
+      ? '<span class="badge accent">Developer</span>'
+      : `<button type="button" class="button small ${user.status === 'banned' ? 'secondary' : 'danger'}" data-user-id="${user.id}" data-new-status="${user.status === 'banned' ? 'active' : 'banned'}">${user.status === 'banned' ? 'Buka blokir' : 'Blokir'}</button>`;
+    return `
+      <article class="glass section list-item">
+        <img class="avatar small" src="${YannApi.escapeText(user.picture || '/assets/favicon.png')}" alt="" width="40" height="40" referrerpolicy="no-referrer" loading="lazy">
+        <div class="list-main">
+          <div class="row space-between"><span class="list-title">${YannApi.escapeText(user.name || user.email)}</span>${statusBadge}</div>
+          <div class="muted small-text">${YannApi.escapeText(user.email)}</div>
+          <dl class="meta">
+            ${makeMetaRow('ID', user.publicId)}
+            ${makeMetaRow('Login', user.loginWith)}
+            ${makeMetaRow('IP', user.ip)}
+            ${makeMetaRow('Lokasi', locationText)}
+            ${makeMetaRow('Baterai', user.battery ? YannApi.batteryText(user.battery) : '-')}
+            ${makeMetaRow('Terakhir aktif', user.lastSeenAt ? YannApi.timeAgo(user.lastSeenAt) : '-')}
+            ${makeMetaRow('Daftar', YannApi.formatTime(user.createdAt))}
+          </dl>
+          <div class="row actions">${actionButton}</div>
+        </div>
+      </article>`;
+  }
+
+  async function loadUsers() {
+    const searchText = findPart('user-search').value.trim();
+    const userResult = await YannApi.request('/panel/api/users?search=' + encodeURIComponent(searchText));
+    const userList = findPart('user-list');
+    if (!userResult.ok) {
+      userList.innerHTML = `<div class="glass section empty">${YannApi.escapeText(userResult.data.message || 'Gagal memuat pengguna.')}</div>`;
+      return;
+    }
+    const users = userResult.data.users;
+    findPart('user-count').textContent = `${users.length} ditampilkan`;
+    userList.innerHTML = users.length ? users.map(makeUserCard).join('') : '<div class="glass section empty">Tidak ada pengguna.</div>';
+  }
+
+  findPart('user-search').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(loadUsers, 300);
+  });
+
+  findPart('user-list').addEventListener('click', async (clickEvent) => {
+    const statusButton = clickEvent.target.closest('[data-user-id]');
+    if (!statusButton) return;
+    const newStatus = statusButton.dataset.newStatus;
+    if (newStatus === 'banned' && !confirm('Blokir user ini? Dia langsung ter-logout.')) return;
+    statusButton.disabled = true;
+    const statusResult = await YannApi.request(`/panel/api/users/${statusButton.dataset.userId}/status`, { method: 'POST', body: { status: newStatus } });
+    YannApi.showToast(statusResult.ok ? (newStatus === 'banned' ? 'User diblokir' : 'Blokir dibuka') : (statusResult.data.message || 'Gagal'));
+    loadUsers();
+  });
+
+  // ---------- Endpoint ----------
+  async function loadEndpoints() {
+    const endpointResult = await YannApi.request('/panel/api/endpoints');
+    const endpoints = endpointResult.ok ? endpointResult.data.endpoints : [];
+    findPart('endpoint-list').innerHTML = endpoints.length
+      ? endpoints.map((endpoint) => `
+          <div class="tile list-item">
+            <span class="method ${endpoint.method === 'POST' ? 'post' : ''}">${endpoint.method}</span>
+            <span class="list-main"><span class="list-title">${YannApi.escapeText(endpoint.name)}</span><br><span class="endpoint-path">${YannApi.escapeText(endpoint.path)}</span></span>
+            <span class="badge">${YannApi.escapeText(endpoint.category)}</span>
+          </div>`).join('')
+      : '<div class="empty">Belum ada endpoint.</div>';
+  }
+
+  // ---------- Pengaturan ----------
+  async function loadSettings() {
+    const summary = summaryData || await readSummary();
+    if (!summary) return;
+    findPart('maintenance-enabled').checked = summary.maintenance.enabled;
+    findPart('maintenance-message').value = summary.maintenance.message;
+    findPart('announce-message').value = summary.announcement || '';
+  }
+
+  document.querySelector('[data-action="save-settings"]').addEventListener('click', async (clickEvent) => {
+    const saveButton = clickEvent.currentTarget;
+    const settingsMessage = findPart('settings-message');
+    saveButton.disabled = true;
+    const saveResult = await YannApi.request('/panel/api/settings', {
+      method: 'POST',
+      body: {
+        maintenanceEnabled: findPart('maintenance-enabled').checked,
+        maintenanceMessage: findPart('maintenance-message').value,
+        announceMessage: findPart('announce-message').value
+      }
+    });
+    saveButton.disabled = false;
+    settingsMessage.textContent = saveResult.ok ? 'Tersimpan.' : (saveResult.data.message || 'Gagal menyimpan.');
+    settingsMessage.className = 'message ' + (saveResult.ok ? 'success' : 'error');
+    if (saveResult.ok) summaryData = null;
+  });
+
+  window.addEventListener('hashchange', () => {
+    const hashTab = location.hash.slice(1);
+    if (['summary', 'users', 'endpoints', 'settings'].includes(hashTab)) openTab(hashTab);
+  });
+  YannApi.renderInfoCards(findPart('info-cards'));
+  const startTab = location.hash.slice(1);
+  openTab(['summary', 'users', 'endpoints', 'settings'].includes(startTab) ? startTab : 'summary');
+})();

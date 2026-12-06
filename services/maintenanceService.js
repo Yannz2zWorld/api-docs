@@ -6,7 +6,7 @@
 const { query } = require('../lib/db');
 
 const TTL_MS = 5000;
-const DEFAULT_MESSAGE = 'Website lagi maintenance. Tunggu bentar sampai selesai ya.';
+const DEFAULT_MESSAGE = 'Lagi Maintenance, server badmood.';
 let cached = null;
 let cachedAt = 0;
 

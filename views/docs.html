@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <title>Docs · Yannz API</title>
+  <link rel="icon" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/docs.js" defer></script>
+</head>
+<body>
+  <div class="page">
+    <header class="glass topbar">
+      <a class="brand" href="/"><img src="/assets/favicon.png" alt="" width="30" height="30"><span>Yannz API</span></a>
+      <nav class="nav">
+        <a href="/home" data-link="home">Home</a>
+        <a href="/docs" class="active">Docs</a>
+        <a href="/panel" data-link="panel" hidden>Dev Panel</a>
+        <a href="/" data-link="login" hidden>Masuk</a>
+        <button type="button" data-action="logout" hidden>Keluar</button>
+      </nav>
+    </header>
+    <main>
+      <section class="glass section">
+        <h1>Docs API</h1>
+        <p class="section-note">Semua endpoint menjawab JSON: <code>{ "status": true, "result": ... }</code></p>
+        <input class="input" type="search" placeholder="Cari endpoint…" data-part="search" aria-label="Cari endpoint">
+        <div class="chips" data-part="categories"></div>
+      </section>
+      <section class="list" data-part="endpoint-list"></section>
+    </main>
+    <footer class="footer">Yannz API · <a href="https://cdn.yann-ajah.web.id">CDN</a></footer>
+  </div>
+</body>
+</html>
