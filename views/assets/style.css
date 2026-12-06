@@ -263,6 +263,7 @@ footer.footer a { color: var(--ink-soft); margin: 0 6px; }
 
 @media (max-width: 480px) {
   .brand span { display: none; }
+  .nav a[href="/home"] { display: none; }
   .nav a, .nav button { font-size: 13px; padding: 4px 6px; }
   .tabs button { font-size: 13px; }
   .section { padding: 16px; }
