@@ -29,4 +29,4 @@ migrations/              SQL Neon
 
 Cek: `https://apiz2z.web.id/health/database` harus `{"database":"connected","schema":"ok"}`.
 
-Versi lama tersimpan di tag Git `versi-lama`.
+Versi lama tersimpan di branch `versi-lama`.
