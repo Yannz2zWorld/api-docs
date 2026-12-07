@@ -78,16 +78,19 @@ Versi lama ada di branch `versi-lama`.
 
 Endpoint bisa dari file plugin lokal atau proxy ke API luar:
 
-| Sumber | File | Jumlah | Apikey |
-|--------|------|--------|--------|
-| nexray | plugin/ai/, plugin/maker/, dll (1 file per endpoint) | 371 | tidak |
-| theresav | plugin/bypass/, plugin/cecan/, plugin/search/wagroup.js | 17 | ya, env `THERESAV_API_KEY` |
-| kyzz | plugin/kyzz/ (subfolder per kategori) | 747 | ya, env `KYZZ_API_KEY` |
-| pitucode | plugin/search/wagroupv2.js | 1 | ya, env `PITUCODE_API_KEY` |
+Semua file ada di `plugin/<kategori>/<nama>.js` (misal `plugin/maker/brat.js`, `plugin/nsfw/ass.js`), nggak dipisah per sumber.
+Sumbernya ketahuan dari isian `source` di tiap file.
+
+| Sumber | Jumlah | Apikey |
+|--------|--------|--------|
+| nexray | 371 | tidak |
+| theresav | 23 (termasuk 6 NSFW: ass, bdsm, cum, gangbang, hentai, masturbation) | ya, env `THERESAV_API_KEY` |
+| kyzz | 741 | ya, env `KYZZ_API_KEY` |
+| pitucode | 1 | ya, env `PITUCODE_API_KEY` |
 
 Di Docs, endpoint dari luar tampil biasa (asal nggak kelihatan). Di Dev Panel, ada badge sumber dan filter per sumber.
 Media hasil dari luar di-upload ulang ke CDN sendiri biar link-nya nggak bocor.
-Path kyzz yang bentrok sama endpoint lama dikasih akhiran `-v2`.
+Path kyzz yang bentrok sama endpoint lama dikasih akhiran `-v2`. Nama file yang bentrok juga dikasih akhiran (`chatgpt-v2.js`, `brat-v3.js`).
 
 **Clone**: fitur yang sama dari sumber beda (misal `/api/ai/gemini` & `/api/ai/gemini-v2`) cuma tampil 1 di Docs
 (urutan: lokal, nexray, theresav, kyzz). Kalau yang utama error dari sumbernya, request otomatis dicoba ke clone berikutnya.
