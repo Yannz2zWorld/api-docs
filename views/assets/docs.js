@@ -305,6 +305,9 @@
 
   const endpointResult = await YannApi.request('/api/endpoints');
   allEndpoints = endpointResult.ok ? endpointResult.data.endpoints : [];
+  // daftar dari server udah tanpa yang disembunyiin, dihapus, & clone
+  document.querySelector('[data-part="total-count"]').textContent = allEndpoints.length.toLocaleString('id-ID');
+  document.querySelector('[data-part="category-count"]').textContent = new Set(allEndpoints.map((endpoint) => endpoint.category)).size.toLocaleString('id-ID');
   renderCategories();
   renderEndpoints();
 })();
