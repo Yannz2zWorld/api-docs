@@ -113,8 +113,13 @@
     if (/\.(mp4|webm|mov|m4v|mkv)$/.test(linkPath)) return 'video';
     if (/\.(mp3|ogg|oga|wav|m4a|opus|aac|flac)$/.test(linkPath)) return 'audio';
     if (/\.(pdf|zip|rar|7z|apk|txt|docx?|xlsx?|pptx?)$/.test(linkPath)) return 'file';
+    // link tanpa ekstensi (misal CDN TikTok): jenisnya ada di query, contoh mime_type=video_mp4
+    const linkQuery = new URL(mediaLink).search.toLowerCase();
+    if (/(mime_type|mime|type)=video/.test(linkQuery)) return 'video';
+    if (/(mime_type|mime|type)=audio/.test(linkQuery)) return 'audio';
+    if (/(mime_type|mime|type)=image/.test(linkQuery)) return 'image';
     if (/image|img|thumb|avatar|cover|photo|icon|banner|poster|picture/i.test(fieldName)) return 'image';
-    if (/video|mp4/i.test(fieldName)) return 'video';
+    if (/video|mp4|^(hd|sd|nowm|wm|hdplay|wmplay)$/i.test(fieldName)) return 'video';
     if (/audio|music|mp3|sound|play/i.test(fieldName)) return 'audio';
     if (/download|file|dl/i.test(fieldName)) return 'file';
     return '';
