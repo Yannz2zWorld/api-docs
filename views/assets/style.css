@@ -308,6 +308,13 @@ html.intro::after {
 :root { --enter-delay: 0s; }
 html.intro { --enter-delay: 0.7s; }
 
+/* Login berhasil: kartu login keluar, lalu "Halo, nama!" dicap di halaman berikutnya */
+.login-wrap.leaving > * { animation: leave-out 0.35s ease forwards !important; }
+@keyframes leave-out { to { opacity: 0; transform: translateY(-18px) scale(0.94); } }
+.welcome-screen { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--paper); pointer-events: none; animation: welcome-cover 1.2s ease forwards; }
+.welcome-stamp { font: 700 24px/1 'Inter', system-ui, sans-serif; padding: 16px 22px; max-width: calc(100% - 40px); overflow-wrap: anywhere; background: var(--accent); border: var(--border); box-shadow: var(--shadow); animation: stamp-in 0.4s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes welcome-cover { 0%, 70% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
 /* 2. Grid latar kebuka dari atas ke bawah */
 body::before {
   content: ''; position: fixed; inset: 0; z-index: -1; background: var(--paper);

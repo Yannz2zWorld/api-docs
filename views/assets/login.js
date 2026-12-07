@@ -78,6 +78,13 @@
     return result;
   }
 
+  // Login berhasil: kartu login keluar dulu, baru pindah halaman.
+  function leaveLoginPage(targetUrl) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return location.assign(targetUrl);
+    document.querySelector('.login-wrap').classList.add('leaving');
+    setTimeout(() => location.assign(targetUrl), 380);
+  }
+
   async function submitCurrentMode() {
     submitButton.disabled = true;
     try {
@@ -86,7 +93,7 @@
         savedEmail = formValues.email;
         const result = await sendForm('/auth/login', formValues);
         if (!result) return;
-        if (result.ok) return location.assign(nextPage || result.data.redirect || '/home');
+        if (result.ok) return leaveLoginPage(nextPage || result.data.redirect || '/home');
         if (result.data.verificationRequired) return switchMode('verify');
         return showMessage(result.data.message, 'error');
       }
@@ -104,7 +111,7 @@
       if (currentMode === 'verify') {
         const result = await sendForm('/auth/email/verify', { email: savedEmail, code: readForm('verify').code });
         if (!result) return;
-        if (result.ok) return location.assign(nextPage || '/home');
+        if (result.ok) return leaveLoginPage(nextPage || '/home');
         return showMessage(result.data.message, 'error');
       }
       if (currentMode === 'forgot') {
@@ -119,7 +126,7 @@
         const formValues = readForm('reset');
         const result = await sendForm('/auth/password/reset', { email: savedEmail, code: formValues.code, password: formValues.password });
         if (!result) return;
-        if (result.ok) return location.assign('/home');
+        if (result.ok) return leaveLoginPage('/home');
         return showMessage(result.data.message, 'error');
       }
     } finally {

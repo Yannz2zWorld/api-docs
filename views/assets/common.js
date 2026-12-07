@@ -148,6 +148,18 @@ window.YannApi = (function () {
   }
 
   // Navigasi atas: tampilkan "Dev Panel" untuk developer, sambungkan tombol logout.
+  // Animasi abis login: layar ketutup sebentar, kotak "Halo, nama!" dicap.
+  function showWelcome(displayName) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const welcomeScreen = document.createElement('div');
+    welcomeScreen.className = 'welcome-screen';
+    welcomeScreen.innerHTML = `<div class="welcome-stamp">Halo, ${escapeText(String(displayName || '').split(' ')[0] || 'kamu')}!</div>`;
+    document.body.appendChild(welcomeScreen);
+    welcomeScreen.addEventListener('animationend', (animationEvent) => {
+      if (animationEvent.target === welcomeScreen) welcomeScreen.remove();
+    });
+  }
+
   async function setupTopbar() {
     const logoutButton = document.querySelector('[data-action="logout"]');
     if (logoutButton) logoutButton.addEventListener('click', logout);
@@ -160,6 +172,10 @@ window.YannApi = (function () {
     if (homeLink) homeLink.hidden = !account;
     if (logoutButton) logoutButton.hidden = !account;
     if (loginLink) loginLink.hidden = Boolean(account);
+    if (account && /(?:^|;\s*)yannz_welcome=1/.test(document.cookie)) {
+      document.cookie = 'yannz_welcome=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+      showWelcome(account.accountName || account.name);
+    }
     return account;
   }
 
