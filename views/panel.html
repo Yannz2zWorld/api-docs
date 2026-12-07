@@ -101,14 +101,14 @@
           <form class="package-form" data-form="package">
             <input type="hidden" name="id">
             <label class="field">Nama paket<input class="input" name="name" maxlength="40" placeholder="Premium 30 hari" required></label>
-            <label class="field">Rank yang didapat
-              <select class="input" name="tier" required>
-                <option value="PREMIUM">PREMIUM</option>
-                <option value="SULTAN">SULTAN</option>
-                <option value="SEPUH">SEPUH</option>
-                <option value="FREEDOM">FREEDOM</option>
-              </select>
-            </label>
+            <div class="field">Rank yang didapat
+              <div class="choice-row" role="radiogroup" aria-label="Rank yang didapat">
+                <label class="choice"><input type="radio" name="tier" value="PREMIUM" checked><span>PREMIUM</span></label>
+                <label class="choice"><input type="radio" name="tier" value="SULTAN"><span>SULTAN</span></label>
+                <label class="choice"><input type="radio" name="tier" value="SEPUH"><span>SEPUH</span></label>
+                <label class="choice"><input type="radio" name="tier" value="FREEDOM"><span>FREEDOM</span></label>
+              </div>
+            </div>
             <div class="form-pair">
               <label class="field">Harga (Rp)<input class="input" name="price" type="number" inputmode="numeric" min="1000" step="1" placeholder="10000" required></label>
               <label class="field">Durasi (hari)<input class="input" name="durationDays" type="number" inputmode="numeric" min="1" max="3650" step="1" placeholder="30" required></label>
