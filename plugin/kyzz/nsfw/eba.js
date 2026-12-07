@@ -6,7 +6,7 @@ module.exports = {
   category: "Nsfw",
   path: "/api/nsfw/eba",
   method: 'GET',
-  premium: true,
+  premium: false,
   source: 'kyzz',
   description: "Random nsfw Eba",
   parameters: [],

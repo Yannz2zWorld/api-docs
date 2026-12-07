@@ -6,7 +6,7 @@ module.exports = {
   category: "Anime Hen",
   path: "/api/anime-hen/nekopoi/detail",
   method: 'GET',
-  premium: true,
+  premium: false,
   source: 'kyzz',
   description: "Ambil detail lengkap postingan episode atau seri anime di Nekopoi (termasuk link download & streaming)",
   parameters: [{"name":"url","required":true,"example":"https://nekopoi.care/boy-meets-harem-animation-episode-1-subtitle-indonesia/"}],

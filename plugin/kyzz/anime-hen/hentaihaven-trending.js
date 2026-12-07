@@ -6,7 +6,7 @@ module.exports = {
   category: "Anime Hen",
   path: "/api/anime-hen/hentaihaven/trending",
   method: 'GET',
-  premium: true,
+  premium: false,
   source: 'kyzz',
   description: "Ambil daftar hentai paling populer / trending di Hentai Haven",
   parameters: [{"name":"page","required":false}],

@@ -6,7 +6,7 @@ module.exports = {
   category: "Anime Hen",
   path: "/api/anime-hen/hentaihaven/detail",
   method: 'GET',
-  premium: true,
+  premium: false,
   source: 'kyzz',
   description: "Ambil detail lengkap postingan episode/seri di Hentai Haven (termasuk deskripsi, episode & genre)",
   parameters: [{"name":"url","required":true,"example":"https://hentaihaven.xxx/watch/sinisistar/episode-1/"}],

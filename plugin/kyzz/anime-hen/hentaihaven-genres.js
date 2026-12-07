@@ -6,7 +6,7 @@ module.exports = {
   category: "Anime Hen",
   path: "/api/anime-hen/hentaihaven/genres",
   method: 'GET',
-  premium: true,
+  premium: false,
   source: 'kyzz',
   description: "Ambil daftar seluruh genre/kategori yang tersedia di Hentai Haven",
   parameters: [],

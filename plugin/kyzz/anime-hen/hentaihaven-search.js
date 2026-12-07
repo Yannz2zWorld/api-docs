@@ -6,7 +6,7 @@ module.exports = {
   category: "Anime Hen",
   path: "/api/anime-hen/hentaihaven/search",
   method: 'GET',
-  premium: true,
+  premium: false,
   source: 'kyzz',
   description: "Cari episode atau seri anime hentai di Hentai Haven berdasarkan kata kunci",
   parameters: [{"name":"query","required":true,"example":"overflow"},{"name":"page","required":false}],

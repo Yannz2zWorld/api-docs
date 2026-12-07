@@ -6,7 +6,7 @@ module.exports = {
   category: "Nsfw",
   path: "/api/nsfw/xnxx/search",
   method: 'GET',
-  premium: true,
+  premium: false,
   source: 'kyzz',
   description: "Cari video di XNXX berdasarkan kata kunci pencarian",
   parameters: [{"name":"query","required":true,"example":"japanese"},{"name":"page","required":true,"example":"1"}],

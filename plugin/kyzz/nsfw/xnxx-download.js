@@ -6,7 +6,7 @@ module.exports = {
   category: "Nsfw",
   path: "/api/nsfw/xnxx/download",
   method: 'GET',
-  premium: 'SULTAN',
+  premium: false,
   source: 'kyzz',
   description: "Ambil link download MP4 (high/low quality) & HLS m3u8 langsung dari URL video XNXX",
   parameters: [{"name":"url","required":true,"example":"https://www.xnxx.com/video-1fxkgld7/seductive_japanese_star_delivers_passionate_oral_before_steamy_action"}],

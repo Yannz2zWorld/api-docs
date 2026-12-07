@@ -6,7 +6,7 @@ module.exports = {
   category: "Nsfw",
   path: "/api/nsfw/eporner/trending",
   method: 'GET',
-  premium: true,
+  premium: false,
   source: 'kyzz',
   description: "Ambil daftar video trending / populer di Eporner",
   parameters: [{"name":"page","required":false},{"name":"period","required":false,"description":"pilihan: top-weekly, top-monthly, popular, top-rated"}],

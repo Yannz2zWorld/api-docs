@@ -6,7 +6,7 @@ module.exports = {
   category: "Nsfw",
   path: "/api/nsfw/eporner/detail",
   method: 'GET',
-  premium: true,
+  premium: false,
   source: 'kyzz',
   description: "Ambil detail video, deskripsi, poster, durasi, tag, dan video terkait dari Eporner",
   parameters: [{"name":"url","required":true,"example":"https://www.eporner.com/video-yZxre4JFqCC/amina-takasaki-gets-railed-in-heruunlock-full-access-at/"}],
