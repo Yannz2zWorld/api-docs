@@ -245,6 +245,9 @@ details.endpoint[open] { box-shadow: 6px 6px 0 var(--ink); }
   padding: 12px;
   margin: 12px 0 0;
 }
+.endpoint-admin .endpoint-path { margin: 6px 0 4px; }
+.endpoint-admin.is-deleted { opacity: 0.7; }
+.endpoint-edit { margin-top: 12px; padding-top: 12px; border-top: 2px dashed var(--grid-line); }
 .load-more { justify-content: center; margin: 12px 0; }
 .support-form { margin-top: 10px; }
 .support-actions { margin-top: 14px; padding-top: 14px; border-top: 2px dashed var(--grid-line); }

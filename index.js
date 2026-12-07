@@ -160,9 +160,14 @@ app.use(premiumRoutes.router);
 
 // ---------- Endpoint dari plugin/ ----------
 endpointService.loadEndpoints(app);
-app.get('/api/endpoints', (request, response) => {
-  response.set('Cache-Control', 'no-store');
-  response.json({ status: true, creator: settings.creatorName, total: endpointService.listEndpoints().length, endpoints: endpointService.listEndpoints() });
+app.get('/api/endpoints', async (request, response, next) => {
+  try {
+    response.set('Cache-Control', 'no-store');
+    const endpoints = await endpointService.listEndpoints();
+    response.json({ status: true, creator: settings.creatorName, total: endpoints.length, endpoints });
+  } catch (error) {
+    next(error);
+  }
 });
 app.get('/api/settings', (request, response) => {
   response.json({

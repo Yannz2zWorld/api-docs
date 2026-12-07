@@ -24,7 +24,7 @@ migrations/    SQL buat Neon
 
 ## Deploy
 
-1. Jalanin di Neon SQL Editor, urut: `026_rebuild.sql` → `027_premium.sql` → `028_freedom_apikey.sql` → `029_package_tier.sql` → `030_permanent_benefit.sql` → `031_cancel_order.sql`.
+1. Jalanin di Neon SQL Editor, urut: `026_rebuild.sql` → `027_premium.sql` → `028_freedom_apikey.sql` → `029_package_tier.sql` → `030_permanent_benefit.sql` → `031_cancel_order.sql` → `032_endpoint_settings.sql`.
 2. Isi env di Vercel, contohnya di `.env.example`.
 3. Push ke `main`, Vercel deploy sendiri.
 4. Domain `apiz2z.web.id`: Vercel → Settings → Domains.

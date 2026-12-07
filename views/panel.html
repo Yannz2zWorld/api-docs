@@ -165,10 +165,18 @@
 
       <div data-panel="endpoints" hidden>
         <section class="card section">
-          <h2 class="section-title">Endpoint</h2>
-          <p class="section-note">Mau nambah endpoint? Taruh file .js di folder <code>plugin/</code> lalu push ke GitHub. Vercel deploy otomatis.</p>
-          <div class="list" data-part="endpoint-list"></div>
+          <div class="row space-between"><h2 class="section-title">Endpoint</h2><span class="muted small-text" data-part="endpoint-count"></span></div>
+          <p class="section-note">Mau nambah endpoint? Taruh file .js di folder <code>plugin/</code> lalu push ke GitHub. Edit, plan, sembunyiin & hapus dari sini langsung kepake tanpa deploy.</p>
+          <input class="input" type="search" placeholder="Cari nama, path atau kategori…" data-part="endpoint-search" aria-label="Cari endpoint">
+          <div class="chips" data-part="endpoint-filter">
+            <button type="button" class="active" data-filter="all">Semua</button>
+            <button type="button" data-filter="free">Gratis</button>
+            <button type="button" data-filter="premium">Premium</button>
+            <button type="button" data-filter="hidden">Disembunyiin</button>
+            <button type="button" data-filter="deleted">Dihapus</button>
+          </div>
         </section>
+        <div class="list" data-part="endpoint-list"></div>
       </div>
 
       <div data-panel="settings" hidden>

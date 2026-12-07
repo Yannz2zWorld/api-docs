@@ -32,3 +32,7 @@ throw Object.assign(new Error('link invalid'), { statusCode: 400, publicMessage:
 ```
 
 Downloader: ambil file-nya, terus `await cdn.uploadFromLink(linkFile, 'video.mp4')` biar link hasilnya dari CDN sendiri.
+
+Dari Dev Panel → Endpoint bisa edit nama / deskripsi / kategori / plan, sembunyiin (hilang dari Docs tapi tetap jalan),
+atau hapus (mati, bisa dipulihin). Disimpan di tabel `endpoint_settings`, file di sini nggak berubah.
+Mau hapus permanen: hapus file-nya terus push.

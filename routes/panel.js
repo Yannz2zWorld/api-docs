@@ -119,7 +119,7 @@ router.get('/panel/api/summary', async (request, response, next) => {
       newToday: countRow.new_today,
       activeToday: countRow.active_today,
       bannedUsers: countRow.banned_users,
-      endpointCount: endpointService.listEndpoints().length,
+      endpointCount: (await endpointService.listEndpoints()).length,
       maintenance: { enabled: maintenanceState.enabled, message: maintenanceState.message },
       announcement: maintenanceState.announcement ? maintenanceState.announcement.message : '',
       recentActivity: recentActivity.map((activityRow) => ({
@@ -323,8 +323,58 @@ router.post('/panel/api/users/:userId/status', async (request, response, next) =
   }
 });
 
-router.get('/panel/api/endpoints', (request, response) => {
-  response.json({ success: true, endpoints: endpointService.listEndpoints() });
+router.get('/panel/api/endpoints', async (request, response, next) => {
+  try {
+    response.json({ success: true, endpoints: await endpointService.listEndpointsForPanel() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+function writeEndpointAudit(request, action, endpointPath, metadata) {
+  return auditService.writeAudit({
+    actorUserId: request.account.id, action, targetType: 'endpoint', targetId: endpointPath,
+    metadata: metadata || {}, ipAddress: readVisitorIp(request)
+  }).catch(() => {});
+}
+
+// edit nama, deskripsi, kategori, plan. Kosong = ikut file.
+router.post('/panel/api/endpoints/edit', async (request, response, next) => {
+  try {
+    const settingInput = request.body || {};
+    const settingProblem = endpointService.readEndpointSettingProblem(settingInput);
+    if (settingProblem) return sendBadRequest(response, settingProblem);
+    await endpointService.saveEndpointSetting(settingInput);
+    await writeEndpointAudit(request, 'edit_endpoint', settingInput.path, { requiredTier: settingInput.requiredTier || 'file' });
+    response.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// sembunyiin / munculin, hapus / pulihin, atau balikin ke isi file
+router.post('/panel/api/endpoints/state', async (request, response, next) => {
+  try {
+    const endpointPath = String((request.body && request.body.path) || '');
+    const stateName = request.body && request.body.state;
+    const STATE_ACTIONS = {
+      hide: ['hidden', true, 'hide_endpoint'], show: ['hidden', false, 'show_endpoint'],
+      delete: ['deleted', true, 'delete_endpoint'], restore: ['deleted', false, 'restore_endpoint']
+    };
+    if (!endpointService.hasEndpoint(endpointPath)) return sendBadRequest(response, 'Endpoint-nya nggak ketemu.');
+    if (stateName === 'reset') {
+      await endpointService.resetEndpointSetting(endpointPath);
+      await writeEndpointAudit(request, 'reset_endpoint', endpointPath);
+      return response.json({ success: true });
+    }
+    if (!Object.hasOwn(STATE_ACTIONS, stateName)) return sendBadRequest(response, 'Aksinya nggak dikenal.');
+    const [flagName, flagValue, auditAction] = STATE_ACTIONS[stateName];
+    await endpointService.saveEndpointFlag(endpointPath, flagName, flagValue);
+    await writeEndpointAudit(request, auditAction, endpointPath);
+    response.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
 });
 
 router.post('/panel/api/settings', async (request, response, next) => {

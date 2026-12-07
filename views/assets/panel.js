@@ -12,6 +12,8 @@
     create_order: 'Bikin pesanan', send_proof: 'Kirim bukti bayar', approve_order: 'Terima pembayaran', reject_order: 'Tolak pembayaran',
     save_package: 'Simpan paket', save_payment_settings: 'Ubah cara bayar', save_qris_manual: 'Ganti QRIS manual',
     delete_qris_manual: 'Hapus QRIS manual', new_api_key: 'Bikin API key', cancel_order: 'Batalin pesanan',
+    edit_endpoint: 'Edit endpoint', hide_endpoint: 'Sembunyiin endpoint', show_endpoint: 'Munculin endpoint',
+    delete_endpoint: 'Hapus endpoint', restore_endpoint: 'Pulihin endpoint', reset_endpoint: 'Balikin endpoint ke file',
     grant_plan: 'CS kasih plan', remove_plan: 'CS cabut plan', reset_usage: 'CS reset jatah', force_logout: 'CS logout paksa'
   };
   const loadedTabs = new Set();
@@ -41,7 +43,7 @@
     if (tabName === 'users' && !loadedTabs.has('users')) loadUsers(false);
     if (tabName === 'activity') loadActivityTab();
     if (tabName === 'premium') loadPremium();
-    if (tabName === 'endpoints' && !loadedTabs.has('endpoints')) loadEndpoints();
+    if (tabName === 'endpoints') loadEndpoints();
     if (tabName === 'settings' && !loadedTabs.has('settings')) loadSettings();
     loadedTabs.add(tabName);
   }
@@ -178,6 +180,7 @@
     if (activity.action === 'remove_plan') return `${metadata.email || activity.targetEmail}. Alasan: ${metadata.reason}`;
     if (['reset_usage', 'force_logout', 'ban_user', 'unban_user'].includes(activity.action)) return metadata.email || activity.targetEmail || '';
     if (activity.targetType === 'order') return `pesanan ${activity.targetId}`;
+    if (activity.targetType === 'endpoint') return activity.targetId + (metadata.requiredTier ? ` · plan: ${metadata.requiredTier === 'file' ? 'ikut file' : metadata.requiredTier}` : '');
     if (metadata.provider) return metadata.provider === 'google' ? 'lewat Google' : 'lewat email';
     return '';
   }
@@ -685,18 +688,145 @@
   });
 
   // ---------- Endpoint ----------
+  // ---------- Endpoint ----------
+  // Endpoint dari file plugin/. Edit, plan, sembunyiin & hapus disimpan di database, file-nya nggak berubah.
+  let panelEndpoints = [];
+  let endpointFilter = 'all';
+  let editingEndpointPath = '';
+
+  function planLabel(requiredTier) {
+    return requiredTier ? (requiredTier === 'PREMIUM' ? 'Premium' : `${requiredTier}+`) : 'Gratis';
+  }
+
+  function isEndpointShown(endpoint) {
+    const searchText = findPart('endpoint-search').value.trim().toLowerCase();
+    const searchTarget = [endpoint.name, endpoint.fileName, endpoint.path, endpoint.category].join(' ').toLowerCase();
+    if (searchText && !searchTarget.includes(searchText)) return false;
+    if (endpointFilter === 'deleted') return endpoint.deleted;
+    if (endpoint.deleted) return endpointFilter === 'all';
+    if (endpointFilter === 'hidden') return endpoint.hidden;
+    if (endpointFilter === 'free') return !endpoint.requiredTier;
+    if (endpointFilter === 'premium') return Boolean(endpoint.requiredTier);
+    return true;
+  }
+
+  function endpointEditForm(endpoint) {
+    const planOptions = [
+      ['', `Ikut file (${planLabel(endpoint.fileRequiredTier)})`],
+      ['FREE', 'Gratis'], ['PREMIUM', 'PREMIUM'], ['SULTAN', 'SULTAN'], ['SEPUH', 'SEPUH'], ['FREEDOM', 'FREEDOM']
+    ];
+    return `
+      <form class="endpoint-edit" data-form="endpoint-edit">
+        <label class="field">Nama<input class="input" name="name" maxlength="60" value="${YannApi.escapeText(endpoint.customName)}" placeholder="${YannApi.escapeText(endpoint.fileName)}"></label>
+        <label class="field">Kategori<input class="input" name="category" maxlength="30" value="${YannApi.escapeText(endpoint.customCategory)}" placeholder="${YannApi.escapeText(endpoint.fileCategory)}"></label>
+        <label class="field">Deskripsi<textarea class="input" name="description" maxlength="300" rows="3" placeholder="${YannApi.escapeText(endpoint.fileDescription || 'Belum ada deskripsi')}">${YannApi.escapeText(endpoint.customDescription)}</textarea></label>
+        <div class="field">Plan (siapa yang boleh pakai)
+          <div class="choice-row">${planOptions.map(([tierValue, labelText]) => `<label class="choice"><input type="radio" name="requiredTier" value="${tierValue}"${endpoint.customRequiredTier === tierValue ? ' checked' : ''}><span>${labelText}</span></label>`).join('')}</div>
+        </div>
+        <p class="muted small-text">Kolom yang dikosongin balik ke isi file.</p>
+        <div class="row actions">
+          <button type="submit" class="button small">Simpan</button>
+          <button type="button" class="button small secondary" data-endpoint-action="cancel-edit">Batal</button>
+        </div>
+      </form>`;
+  }
+
+  function makeEndpointCard(endpoint) {
+    const hasCustom = endpoint.customName || endpoint.customCategory || endpoint.customDescription || endpoint.customRequiredTier || endpoint.hidden || endpoint.deleted;
+    const stateBadges = [
+      endpoint.deleted ? '<span class="badge danger">Dihapus</span>' : '',
+      endpoint.hidden ? '<span class="badge">Disembunyiin</span>' : '',
+      hasCustom && !endpoint.deleted && !endpoint.hidden ? '<span class="badge">Diedit</span>' : ''
+    ].join('');
+    const isEditing = editingEndpointPath === endpoint.path;
+    const actionButtons = endpoint.deleted
+      ? `<button type="button" class="button small" data-endpoint-action="restore">Pulihin</button>`
+      : `<button type="button" class="button small" data-endpoint-action="edit">Edit</button>
+         <button type="button" class="button small secondary" data-endpoint-action="${endpoint.hidden ? 'show' : 'hide'}">${endpoint.hidden ? 'Munculin' : 'Sembunyiin'}</button>
+         <button type="button" class="button small danger" data-endpoint-action="delete">Hapus</button>`;
+    return `
+      <article class="card section endpoint-admin${endpoint.deleted ? ' is-deleted' : ''}" data-endpoint-path="${YannApi.escapeText(endpoint.path)}">
+        <div class="row space-between">
+          <span class="row"><span class="method ${endpoint.method === 'POST' ? 'post' : ''}">${endpoint.method}</span><span class="list-title">${YannApi.escapeText(endpoint.name)}</span></span>
+          <span class="row">${stateBadges}<span class="badge ${endpoint.requiredTier ? 'accent' : ''}">${planLabel(endpoint.requiredTier)}</span></span>
+        </div>
+        <div class="endpoint-path">${YannApi.escapeText(endpoint.path)}</div>
+        <div class="muted small-text">${YannApi.escapeText(endpoint.category)}${endpoint.description ? ' · ' + YannApi.escapeText(endpoint.description) : ''}</div>
+        ${isEditing ? endpointEditForm(endpoint) : `<div class="row actions">${actionButtons}${hasCustom ? '<button type="button" class="link-button" data-endpoint-action="reset">Balikin ke file</button>' : ''}</div>`}
+      </article>`;
+  }
+
+  function renderEndpoints() {
+    const shownEndpoints = panelEndpoints.filter(isEndpointShown);
+    findPart('endpoint-count').textContent = `${shownEndpoints.length} dari ${panelEndpoints.length}`;
+    findPart('endpoint-list').innerHTML = shownEndpoints.length
+      ? shownEndpoints.map(makeEndpointCard).join('')
+      : `<div class="card section empty">${panelEndpoints.length ? 'Nggak ada endpoint yang cocok.' : 'Belum ada endpoint. Tambahin file .js di folder plugin/.'}</div>`;
+  }
+
   async function loadEndpoints() {
     const endpointResult = await YannApi.request('/panel/api/endpoints');
-    const endpoints = endpointResult.ok ? endpointResult.data.endpoints : [];
-    findPart('endpoint-list').innerHTML = endpoints.length
-      ? endpoints.map((endpoint) => `
-          <div class="tile list-item">
-            <span class="method ${endpoint.method === 'POST' ? 'post' : ''}">${endpoint.method}</span>
-            <span class="list-main"><span class="list-title">${YannApi.escapeText(endpoint.name)}</span><br><span class="endpoint-path">${YannApi.escapeText(endpoint.path)}</span></span>
-            <span class="badge ${endpoint.premium ? 'accent' : ''}">${endpoint.premium ? 'Premium' : YannApi.escapeText(endpoint.category)}</span>
-          </div>`).join('')
-      : '<div class="empty">Belum ada endpoint.</div>';
+    if (!endpointResult.ok) return YannApi.showToast(endpointResult.data.message || 'Endpoint gagal diambil.');
+    panelEndpoints = endpointResult.data.endpoints;
+    renderEndpoints();
   }
+
+  findPart('endpoint-search').addEventListener('input', renderEndpoints);
+  findPart('endpoint-filter').addEventListener('click', (clickEvent) => {
+    const filterButton = clickEvent.target.closest('[data-filter]');
+    if (!filterButton) return;
+    endpointFilter = filterButton.dataset.filter;
+    for (const button of findPart('endpoint-filter').querySelectorAll('[data-filter]')) button.classList.toggle('active', button === filterButton);
+    renderEndpoints();
+  });
+
+  findPart('endpoint-list').addEventListener('click', async (clickEvent) => {
+    const actionButton = clickEvent.target.closest('[data-endpoint-action]');
+    if (!actionButton) return;
+    const endpointPath = actionButton.closest('[data-endpoint-path]').dataset.endpointPath;
+    const endpointAction = actionButton.dataset.endpointAction;
+    if (endpointAction === 'edit' || endpointAction === 'cancel-edit') {
+      editingEndpointPath = endpointAction === 'edit' ? endpointPath : '';
+      return renderEndpoints();
+    }
+    const confirmTexts = {
+      delete: ['Hapus endpoint ini?', 'Endpoint-nya mati & hilang dari Docs. Yang manggil dapet "Endpoint ini udah dihapus". Bisa dipulihin dari filter Dihapus.', 'Hapus', true],
+      hide: ['Sembunyiin endpoint ini?', 'Hilang dari Docs, tapi tetap jalan buat yang udah tau URL-nya.', 'Sembunyiin', false],
+      reset: ['Balikin ke isi file?', 'Edit, plan, sembunyi & hapus dari Panel buat endpoint ini dibuang semua.', 'Balikin', true]
+    };
+    if (confirmTexts[endpointAction]) {
+      const [titleText, questionText, confirmText, isDanger] = confirmTexts[endpointAction];
+      if (!(await YannApi.askConfirm(questionText, { title: titleText, confirmText, danger: isDanger }))) return;
+    }
+    actionButton.disabled = true;
+    const stateResult = await YannApi.request('/panel/api/endpoints/state', { method: 'POST', body: { path: endpointPath, state: endpointAction } });
+    const doneTexts = { delete: 'Endpoint dihapus.', restore: 'Endpoint dipulihin.', hide: 'Endpoint disembunyiin.', show: 'Endpoint dimunculin lagi.', reset: 'Endpoint balik ke isi file.' };
+    YannApi.showToast(stateResult.ok ? doneTexts[endpointAction] : (stateResult.data.message || 'Gagal.'));
+    loadEndpoints();
+  });
+
+  findPart('endpoint-list').addEventListener('submit', async (submitEvent) => {
+    if (!submitEvent.target.matches('[data-form="endpoint-edit"]')) return;
+    submitEvent.preventDefault();
+    const editForm = submitEvent.target;
+    const endpointPath = editForm.closest('[data-endpoint-path]').dataset.endpointPath;
+    const saveResult = await YannApi.request('/panel/api/endpoints/edit', {
+      method: 'POST',
+      body: {
+        path: endpointPath,
+        name: editForm.elements.name.value,
+        category: editForm.elements.category.value,
+        description: editForm.elements.description.value,
+        requiredTier: editForm.elements.requiredTier.value
+      }
+    });
+    if (!saveResult.ok) return YannApi.showToast(saveResult.data.message || 'Gagal nyimpen.');
+    YannApi.showToast('Endpoint udah disimpan.');
+    editingEndpointPath = '';
+    loadEndpoints();
+  });
+
+
 
   // ---------- Pengaturan ----------
   async function loadSettings() {
