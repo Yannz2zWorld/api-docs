@@ -112,7 +112,7 @@
   }
 
   function collectMedia(resultValue, fieldName, foundMedia) {
-    if (foundMedia.length >= 12 || resultValue === null || resultValue === undefined) return;
+    if (foundMedia.length >= 60 || resultValue === null || resultValue === undefined) return;
     if (typeof resultValue === 'string') {
       if (!/^https?:/i.test(resultValue) || foundMedia.some((mediaItem) => mediaItem.link === resultValue)) return;
       let mediaKind = '';
@@ -134,10 +134,14 @@
   }
 
   // dibikin pakai createElement (bukan innerHTML) biar link dari hasil API nggak bisa nyisipin HTML
-  function renderMedia(mediaContainer, responseData) {
+  // selain downloader cuma 1 per jenis (1 gambar, 1 video, 1 audio, 1 file), biar nggak dobel
+  function renderMedia(mediaContainer, responseData, endpoint) {
     mediaContainer.replaceChildren();
-    const foundMedia = [];
+    let foundMedia = [];
     collectMedia(responseData && responseData.result, 'result', foundMedia);
+    const isDownloader = endpoint.category === 'Downloader' || endpoint.path.startsWith('/api/download/') || endpoint.path.startsWith('/api/downloader/');
+    if (!isDownloader) foundMedia = foundMedia.filter((mediaItem, mediaIndex) => foundMedia.findIndex((otherItem) => otherItem.kind === mediaItem.kind) === mediaIndex);
+    else foundMedia = foundMedia.slice(0, 20);
     mediaContainer.hidden = !foundMedia.length;
     for (const mediaItem of foundMedia) {
       let mediaElement;
@@ -216,7 +220,7 @@
       ? await YannApi.request(endpoint.path, { method: 'POST', body: formValues })
       : await YannApi.request(makeRequestUrl(endpoint, submitEvent.target));
     resultElement.textContent = JSON.stringify(result.data, null, 2);
-    renderMedia(cardElement.querySelector('[data-part="media"]'), result.data);
+    renderMedia(cardElement.querySelector('[data-part="media"]'), result.data, endpoint);
   });
 
   endpointList.addEventListener('click', async (clickEvent) => {
