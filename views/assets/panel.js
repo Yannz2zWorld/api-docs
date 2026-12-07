@@ -87,7 +87,7 @@
   }
 
   // ---------- Pengguna & Support ----------
-  const TIER_NAMES = ['PREMIUM', 'SULTAN', 'SEPUH', 'FREEDOM'];
+  const TIER_NAMES = { PREMIUM: 'Premium', SULTAN: 'Kontolodon 🥶', FREEDOM: 'yare-yare😎' };
   let searchTimer = null;
   let userFilter = 'all';
   let loadedUserCount = 0;
@@ -103,13 +103,13 @@
     if (premium.isOwner) return 'Developer, semua kebuka';
     if (!premium.isPremium) return 'FREE';
     const activeText = premium.expiresAt ? `sampai ${YannApi.formatTime(premium.expiresAt)}` : 'permanen';
-    const fallbackText = premium.expiresAt && premium.permanentTier ? `, abis itu ${premium.permanentTier} permanen` : '';
-    return `${premium.tier} ${activeText}${fallbackText}`;
+    const fallbackText = premium.expiresAt && premium.permanentTier ? `, abis itu ${TIER_NAMES[premium.permanentTier] || premium.permanentTier} permanen` : '';
+    return `${TIER_NAMES[premium.tier] || premium.tier} ${activeText}${fallbackText}`;
   }
 
   function rankBadge(premium) {
     if (premium.isOwner) return '<span class="badge accent">Developer</span>';
-    return premium.isPremium ? `<span class="badge good">${YannApi.escapeText(premium.tier)}</span>` : '<span class="badge">FREE</span>';
+    return premium.isPremium ? `<span class="badge good">${YannApi.escapeText(TIER_NAMES[premium.tier] || premium.tier)}</span>` : '<span class="badge">FREE</span>';
   }
 
   function usageText(user) {
@@ -175,7 +175,7 @@
   function activityDetail(activity) {
     const metadata = activity.metadata || {};
     if (activity.action === 'grant_plan') {
-      return `${metadata.tier} ${metadata.permanent ? 'permanen' : metadata.durationDays + ' hari'} → ${metadata.email || activity.targetEmail}. Alasan: ${metadata.reason}`;
+      return `${TIER_NAMES[metadata.tier] || metadata.tier} ${metadata.permanent ? 'permanen' : metadata.durationDays + ' hari'} → ${metadata.email || activity.targetEmail}. Alasan: ${metadata.reason}`;
     }
     if (activity.action === 'remove_plan') return `${metadata.email || activity.targetEmail}. Alasan: ${metadata.reason}`;
     if (['reset_usage', 'force_logout', 'ban_user', 'unban_user'].includes(activity.action)) return metadata.email || activity.targetEmail || '';
@@ -234,7 +234,7 @@
       : `
         <form class="support-form" data-form="grant-plan">
           <div class="field">Rank
-            <div class="choice-row">${TIER_NAMES.map((tierName, tierIndex) => `<label class="choice"><input type="radio" name="tier" value="${tierName}"${tierIndex === 0 ? ' checked' : ''}><span>${tierName}</span></label>`).join('')}</div>
+            <div class="choice-row">${Object.entries(TIER_NAMES).map(([tierCode, tierName], tierIndex) => `<label class="choice"><input type="radio" name="tier" value="${tierCode}"${tierIndex === 0 ? ' checked' : ''}><span>${tierName}</span></label>`).join('')}</div>
           </div>
           <div class="field">Durasi
             <div class="choice-row">
@@ -376,7 +376,7 @@
     const durationDays = durationType === 'custom' ? Number(planForm.elements.customDays.value) : 30;
     const tierName = planForm.elements.tier.value;
     const durationLabel = durationType === 'permanent' ? 'permanen' : `${durationDays} hari`;
-    if (!(await YannApi.askConfirm(`${openedUser.email} dapet ${tierName} ${durationLabel}.`, { title: 'Kasih plan?', confirmText: 'Kasih' }))) return;
+    if (!(await YannApi.askConfirm(`${openedUser.email} dapet ${TIER_NAMES[tierName]} ${durationLabel}.`, { title: 'Kasih plan?', confirmText: 'Kasih' }))) return;
     const submitButton = planForm.querySelector('button[type="submit"]');
     submitButton.disabled = true;
     const planResult = await YannApi.request(`/panel/api/users/${openedUser.id}/plan`, {
@@ -501,7 +501,7 @@
     const invoiceRows = [
       ['Kode', YannApi.escapeText(order.orderId)],
       ['Pembeli', YannApi.escapeText(order.email)],
-      ['Paket', `${YannApi.escapeText(order.packageName)} (${YannApi.escapeText(order.tier)}, ${order.permanent ? 'Permanen' : order.durationDays + ' hari'})`],
+      ['Paket', `${YannApi.escapeText(order.packageName)} (${YannApi.escapeText(TIER_NAMES[order.tier] || order.tier)}, ${order.permanent ? 'Permanen' : order.durationDays + ' hari'})`],
       ['Cara bayar', METHOD_NAMES[order.method]],
       ['Total', `${formatRupiah(order.total)} (harga ${formatRupiah(order.amount)} + biaya ${formatRupiah(order.fee)})`],
       ['Status', `<span class="badge ${STATUS_BADGES[order.status]}">${STATUS_NAMES[order.status]}</span>`],
@@ -564,7 +564,7 @@
       ? premiumPackages.map((premiumPackage) => `
           <div class="tile list-item">
             <span class="list-main"><span class="list-title">${YannApi.escapeText(premiumPackage.name)}</span><br>
-              <span class="muted small-text">${premiumPackage.tier} · ${formatRupiah(premiumPackage.price)} · ${premiumPackage.permanent ? 'Permanen' : premiumPackage.durationDays + ' hari'}</span></span>
+              <span class="muted small-text">${TIER_NAMES[premiumPackage.tier] || premiumPackage.tier} · ${formatRupiah(premiumPackage.price)} · ${premiumPackage.permanent ? 'Permanen' : premiumPackage.durationDays + ' hari'}</span></span>
             <span class="badge ${premiumPackage.active ? 'good' : ''}">${premiumPackage.active ? 'Aktif' : 'Mati'}</span>
             <button type="button" class="button small secondary" data-edit-package="${premiumPackage.id}">Edit</button>
           </div>`).join('')
@@ -695,7 +695,7 @@
   let editingEndpointPath = '';
 
   function planLabel(requiredTier) {
-    return requiredTier ? (requiredTier === 'PREMIUM' ? 'Premium' : `${requiredTier}+`) : 'Gratis';
+    return requiredTier ? (requiredTier === 'PREMIUM' ? 'Premium' : `${TIER_NAMES[requiredTier] || requiredTier}+`) : 'Gratis';
   }
 
   function isEndpointShown(endpoint) {
@@ -716,7 +716,7 @@
   function endpointEditForm(endpoint) {
     const planOptions = [
       ['', `Ikut file (${planLabel(endpoint.fileRequiredTier)})`],
-      ['FREE', 'Gratis'], ['PREMIUM', 'PREMIUM'], ['SULTAN', 'SULTAN'], ['SEPUH', 'SEPUH'], ['FREEDOM', 'FREEDOM']
+      ['FREE', 'Gratis'], ['PREMIUM', 'Premium']
     ];
     return `
       <form class="endpoint-edit" data-form="endpoint-edit">

@@ -16,8 +16,17 @@ const MANUAL_ORDER_HOURS = 24;
 const PAYMENT_METHODS = ['qris_auto', 'qris_manual', 'gopay', 'dana'];
 // rank yang bisa dibeli, urut dari paling rendah
 const PACKAGE_TIERS = ['PREMIUM', 'SULTAN', 'SEPUH', 'FREEDOM'];
+// nama plan yang tampil ke user. Kode di database tetap: SULTAN = Kontolodon 🥶, FREEDOM = yare-yare😎. SEPUH udah nggak dijual.
+const TIER_NAMES = { PREMIUM: 'Premium', SULTAN: 'Kontolodon 🥶', SEPUH: 'Sepuh', FREEDOM: 'yare-yare😎' };
 // batas request endpoint Premium per hari (reset 00.00 WIB). null = tanpa batas
-const DAILY_REQUEST_LIMITS = { PREMIUM: 1000, SULTAN: 3000, SEPUH: 7500, FREEDOM: null };
+const DAILY_REQUEST_LIMITS = { PREMIUM: 1000, SULTAN: 10000, SEPUH: 7500, FREEDOM: null };
+// durasi yang bisa dipilih buat paket berwaktu (hari). Harganya dihitung per hari dari harga paket.
+const DURATION_LIMITS = {
+  PREMIUM: { minimumDays: 7, maximumDays: 60 },
+  SULTAN: { minimumDays: 7, maximumDays: 60 },
+  SEPUH: { minimumDays: 7, maximumDays: 60 },
+  FREEDOM: { minimumDays: 14, maximumDays: 60 }
+};
 const ORDER_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 class PremiumError extends Error {
@@ -34,11 +43,20 @@ function makeOrderCode() {
   return orderCode;
 }
 
+// harga paket berwaktu buat durasi pilihan user: harga per hari x durasi, dibulatin ke atas ke Rp100
+function calculatePackagePrice(packageRow, durationDays) {
+  if (packageRow.duration_days === null) return packageRow.price;
+  return Math.ceil((packageRow.price * durationDays) / packageRow.duration_days / 100) * 100;
+}
+
 function describePackage(packageRow) {
+  const durationLimit = DURATION_LIMITS[packageRow.tier];
   return {
-    id: packageRow.id, name: packageRow.name, tier: packageRow.tier, price: packageRow.price,
+    id: packageRow.id, name: packageRow.name, tier: packageRow.tier, tierName: TIER_NAMES[packageRow.tier], price: packageRow.price,
     durationDays: packageRow.duration_days, permanent: packageRow.duration_days === null, active: packageRow.active,
-    dailyRequestLimit: DAILY_REQUEST_LIMITS[packageRow.tier]
+    dailyRequestLimit: DAILY_REQUEST_LIMITS[packageRow.tier],
+    minimumDays: packageRow.duration_days === null ? null : durationLimit.minimumDays,
+    maximumDays: packageRow.duration_days === null ? null : durationLimit.maximumDays
   };
 }
 
@@ -47,6 +65,7 @@ function describeOrder(orderRow) {
     orderId: orderRow.id,
     packageName: orderRow.package_name,
     tier: orderRow.tier,
+    tierName: TIER_NAMES[orderRow.tier],
     durationDays: orderRow.duration_days,
     permanent: orderRow.duration_days === null,
     method: orderRow.method,
@@ -66,7 +85,7 @@ function describeOrder(orderRow) {
 // ---------- Status Premium ----------
 // Rank yang kepake: rank 30 hari yang masih aktif, atau rank permanen, ambil yang lebih tinggi.
 // Rank berbayar tanpa tanggal habis (dikasih manual) juga dihitung aktif.
-const FREE_STATE = { isPremium: false, tier: 'FREE', expiresAt: null, permanentTier: null, dailyRequestLimit: 0, isOwner: false };
+const FREE_STATE = { isPremium: false, tier: 'FREE', tierName: 'Free', expiresAt: null, permanentTier: null, dailyRequestLimit: 0, isOwner: false };
 
 function readTierPosition(tierName) {
   return PACKAGE_TIERS.indexOf(tierName);
@@ -74,7 +93,7 @@ function readTierPosition(tierName) {
 
 function readPremiumState(userRow) {
   if (userService.isOwnerEmail(userRow.email)) {
-    return { isPremium: true, tier: 'OWNER', expiresAt: null, permanentTier: null, dailyRequestLimit: null, isOwner: true };
+    return { isPremium: true, tier: 'OWNER', tierName: 'Owner', expiresAt: null, permanentTier: null, dailyRequestLimit: null, isOwner: true };
   }
   const timedTierActive = PACKAGE_TIERS.includes(userRow.tier)
     && (!userRow.tier_expires_at || new Date(userRow.tier_expires_at) > new Date());
@@ -86,7 +105,10 @@ function readPremiumState(userRow) {
     expiresAt = userRow.tier_expires_at || null;
   }
   if (!activeTier) return { ...FREE_STATE };
-  return { isPremium: true, tier: activeTier, expiresAt, permanentTier, dailyRequestLimit: DAILY_REQUEST_LIMITS[activeTier], isOwner: false };
+  return {
+    isPremium: true, tier: activeTier, tierName: TIER_NAMES[activeTier], expiresAt, permanentTier,
+    permanentTierName: permanentTier ? TIER_NAMES[permanentTier] : null, dailyRequestLimit: DAILY_REQUEST_LIMITS[activeTier], isOwner: false
+  };
 }
 
 async function readUserPremium(userId) {
@@ -255,17 +277,28 @@ async function readOpenOrderRow(userId) {
   );
   return openOrderRow || null;
 }
-async function createOrder(userId, packageId, method) {
+// durationDays: pilihan user buat paket berwaktu (dicek sama batas rank-nya), diabaikan buat paket permanen
+async function createOrder(userId, packageId, method, durationDays) {
   if (!PAYMENT_METHODS.includes(method)) throw new PremiumError(400, 'BAD_METHOD', 'Pilih cara bayarnya dulu.');
   if (!UUID_PATTERN.test(String(packageId || ''))) throw new PremiumError(400, 'BAD_PACKAGE', 'Paketnya nggak ketemu.');
   const paymentSettings = await readPaymentSettings();
   if (!listAvailableMethods(paymentSettings).includes(method)) throw new PremiumError(400, 'METHOD_OFF', 'Cara bayar ini lagi nggak tersedia.');
   const [packageRow] = await query('SELECT * FROM premium_packages WHERE id = $1 AND active', [packageId]);
   if (!packageRow) throw new PremiumError(404, 'PACKAGE_NOT_FOUND', 'Paketnya nggak ketemu.');
+  let orderDays = null;
+  if (packageRow.duration_days !== null) {
+    const durationLimit = DURATION_LIMITS[packageRow.tier];
+    orderDays = durationDays === undefined || durationDays === null || durationDays === '' ? packageRow.duration_days : Number(durationDays);
+    if (!Number.isInteger(orderDays) || orderDays < durationLimit.minimumDays || orderDays > durationLimit.maximumDays) {
+      throw new PremiumError(400, 'BAD_DURATION', `Durasi ${TIER_NAMES[packageRow.tier]} ${durationLimit.minimumDays}–${durationLimit.maximumDays} hari.`);
+    }
+  }
+  const orderPrice = calculatePackagePrice(packageRow, orderDays);
+  const orderPackageName = orderDays === null ? packageRow.name : `${TIER_NAMES[packageRow.tier]} ${orderDays} hari`;
   // jangan sampai beli rank yang nggak nambah apa-apa
   const premiumState = await readUserPremium(userId);
   if (readTierPosition(premiumState.permanentTier) >= readTierPosition(packageRow.tier)) {
-    throw new PremiumError(400, 'ALREADY_PERMANENT', `Kamu udah punya ${premiumState.permanentTier} permanen, pilih rank yang lebih tinggi ya.`);
+    throw new PremiumError(400, 'ALREADY_PERMANENT', `Kamu udah punya ${premiumState.permanentTierName} permanen, pilih plan yang lebih tinggi ya.`);
   }
   // cuma boleh 1 pesanan yang belum beres. Harus dibayar atau dibatalin dulu.
   await expireOldOrders(userId);
@@ -287,14 +320,14 @@ async function createOrder(userId, packageId, method) {
   }
 
   const orderValues = {
-    orderId: makeOrderCode(), amount: packageRow.price, fee: 0, total: packageRow.price, netAmount: null,
+    orderId: makeOrderCode(), amount: orderPrice, fee: 0, total: orderPrice, netAmount: null,
     gatewayInvoiceId: null, qrString: null, expiredAt: new Date(Date.now() + MANUAL_ORDER_HOURS * 3600 * 1000).toISOString()
   };
   if (method === 'qris_auto') {
-    const gatewayInvoice = await meldapayService.createInvoice(packageRow.price);
-    orderValues.amount = Number(gatewayInvoice.amount) || packageRow.price;
+    const gatewayInvoice = await meldapayService.createInvoice(orderPrice);
+    orderValues.amount = Number(gatewayInvoice.amount) || orderPrice;
     orderValues.fee = Number(gatewayInvoice.fee) || 0;
-    orderValues.total = Number(gatewayInvoice.total) || packageRow.price;
+    orderValues.total = Number(gatewayInvoice.total) || orderPrice;
     orderValues.netAmount = Number.isFinite(Number(gatewayInvoice.net_amount)) ? Number(gatewayInvoice.net_amount) : null;
     orderValues.gatewayInvoiceId = String(gatewayInvoice.invoice_id);
     orderValues.qrString = gatewayInvoice.qr_string || null;
@@ -307,7 +340,7 @@ async function createOrder(userId, packageId, method) {
               gateway_invoice_id, qr_string, expired_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
       [
-        orderValues.orderId, userId, packageRow.id, packageRow.name, packageRow.tier, packageRow.duration_days, method,
+        orderValues.orderId, userId, packageRow.id, orderPackageName, packageRow.tier, orderDays, method,
         orderValues.amount, orderValues.fee, orderValues.total, orderValues.netAmount,
         orderValues.gatewayInvoiceId, orderValues.qrString, orderValues.expiredAt
       ]
@@ -534,7 +567,7 @@ async function readIncomeSummary() {
 }
 
 module.exports = {
-  PremiumError, PAYMENT_METHODS, PACKAGE_TIERS, readPremiumState, readUserPremium, hasTierAccess, useDailyRequest,
+  PremiumError, PAYMENT_METHODS, PACKAGE_TIERS, TIER_NAMES, readPremiumState, readUserPremium, hasTierAccess, useDailyRequest,
   grantPlan, removePlan, resetDailyUsage,
   readPaymentSettings, listAvailableMethods, readPaymentSettingsProblem, savePaymentSettings,
   saveQrisManualImage, deleteQrisManualImage, readQrisManualImage,

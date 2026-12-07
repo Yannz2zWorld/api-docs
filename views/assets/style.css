@@ -264,12 +264,15 @@ details.endpoint:not([open]) { content-visibility: auto; contain-intrinsic-size:
 .package-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
 .package-card { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
 .pkg-head { padding: 20px 20px 12px; }
-.pkg-rank { display: block; font-family: var(--mono); font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.pkg-rank { display: block; font-family: var(--mono); font-size: 20px; font-weight: 700; letter-spacing: 0.04em; }
 .pkg-desc { display: block; font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
 .pkg-price-row { padding: 0 20px 16px; display: flex; align-items: baseline; gap: 6px; }
 .pkg-price { font-family: var(--mono); font-size: 32px; font-weight: 700; }
 .pkg-period { font-size: 14px; color: var(--ink-soft); }
 .pkg-duration-box { padding: 14px 20px; border-top: 2px dashed var(--grid-line); }
+.days-picker { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; }
+.days-picker .days-value { min-width: 72px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+.days-chips { margin-top: 8px; }
 .pkg-duration-label, .pkg-features-label { display: block; font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-faint); margin-bottom: 8px; }
 .package-options { margin: 0; }
 .package-options button { font-size: 13px; padding: 5px 14px; }

@@ -24,10 +24,13 @@
   let allPackages = [];
   // pilihan durasi tiap kartu rank: { PREMIUM: id paket, ... }
   const chosenOptionByTier = {};
+  // jumlah hari yang dipilih tiap rank buat paket berwaktu: { PREMIUM: 30, ... }
+  const chosenDaysByTier = {};
   let checkTimer = null;
   let countdownTimer = null;
 
-  const TIER_ORDER = ['PREMIUM', 'SULTAN', 'SEPUH', 'FREEDOM'];
+  const TIER_ORDER = ['PREMIUM', 'SULTAN', 'FREEDOM'];
+  const QUICK_DAYS = [7, 14, 30, 60];
 
   function formatRupiah(amount) {
     return 'Rp' + Number(amount || 0).toLocaleString('id-ID');
@@ -36,52 +39,34 @@
   function premiumText(premium) {
     if (premium.isOwner) return 'Kamu developer, semua endpoint Premium udah kebuka.';
     if (!premium.isPremium) return 'Kamu belum Premium. Pilih paket di bawah buat buka endpoint Premium.';
-    if (!premium.expiresAt) return `Rank ${premium.tier} kamu aktif permanen.`;
-    const afterText = premium.permanentTier ? `, abis itu balik ke ${premium.permanentTier} permanen` : '';
-    return `Rank ${premium.tier} kamu aktif sampai ${YannApi.formatTime(premium.expiresAt)}${afterText}.`;
+    if (!premium.expiresAt) return `Rank ${premium.tierName} kamu aktif permanen.`;
+    const afterText = premium.permanentTier ? `, abis itu balik ke ${premium.permanentTierName} permanen` : '';
+    return `Rank ${premium.tierName} kamu aktif sampai ${YannApi.formatTime(premium.expiresAt)}${afterText}.`;
   }
 
   function durationText(item) {
     return item.permanent ? 'Permanen' : `${item.durationDays} hari`;
   }
 
-  // benefit tiap rank — ditampilkan sebagai ✓ atau ✗
+  // benefit tiap rank, ditampilkan sebagai ✓ atau ✗
   const TIER_FEATURES = {
     PREMIUM: [
       { text: 'Semua endpoint Premium', ok: true },
       { text: '1.000 request / hari', ok: true },
-      { text: 'Endpoint khusus SULTAN', ok: false },
-      { text: 'Endpoint khusus SEPUH', ok: false },
-      { text: 'Endpoint khusus FREEDOM', ok: false },
       { text: 'Request tanpa batas', ok: false },
-      { text: 'Badge PREMIUM di profil', ok: true }
+      { text: 'Badge Premium di profil', ok: true }
     ],
     SULTAN: [
       { text: 'Semua endpoint Premium', ok: true },
-      { text: '3.000 request / hari', ok: true },
-      { text: 'Endpoint khusus SULTAN', ok: true },
-      { text: 'Endpoint khusus SEPUH', ok: false },
-      { text: 'Endpoint khusus FREEDOM', ok: false },
+      { text: '10.000 request / hari', ok: true },
       { text: 'Request tanpa batas', ok: false },
-      { text: 'Badge SULTAN di profil', ok: true }
-    ],
-    SEPUH: [
-      { text: 'Semua endpoint Premium', ok: true },
-      { text: '7.500 request / hari', ok: true },
-      { text: 'Endpoint khusus SULTAN', ok: true },
-      { text: 'Endpoint khusus SEPUH', ok: true },
-      { text: 'Endpoint khusus FREEDOM', ok: false },
-      { text: 'Request tanpa batas', ok: false },
-      { text: 'Badge SEPUH di profil', ok: true }
+      { text: 'Badge Kontolodon 🥶 di profil', ok: true }
     ],
     FREEDOM: [
-      { text: 'Semua endpoint Premium', ok: true },
+      { text: 'Semua endpoint kebuka', ok: true },
       { text: 'Request tanpa batas', ok: true },
-      { text: 'Endpoint khusus SULTAN', ok: true },
-      { text: 'Endpoint khusus SEPUH', ok: true },
-      { text: 'Endpoint khusus FREEDOM', ok: true },
       { text: 'Prioritas server', ok: true },
-      { text: 'Badge FREEDOM di profil', ok: true }
+      { text: 'Badge yare-yare😎 di profil', ok: true }
     ]
   };
 
@@ -103,8 +88,30 @@
       .filter((tierGroup) => tierGroup.options.length);
   }
 
-  function tierTitle(tierName) {
-    return 'Paket ' + tierName.charAt(0) + tierName.slice(1).toLowerCase();
+  // harga ngikut jumlah hari, dibulatin ke atas per Rp100. Sama persis kayak hitungan server.
+  function priceForDays(premiumPackage, durationDays) {
+    if (premiumPackage.permanent) return premiumPackage.price;
+    return Math.ceil((premiumPackage.price * durationDays) / premiumPackage.durationDays / 100) * 100;
+  }
+
+  function readChosenDays(premiumPackage) {
+    const savedDays = chosenDaysByTier[premiumPackage.tier] || premiumPackage.durationDays;
+    return Math.min(premiumPackage.maximumDays, Math.max(premiumPackage.minimumDays, savedDays));
+  }
+
+  function daysPickerHtml(premiumPackage) {
+    const chosenDays = readChosenDays(premiumPackage);
+    const quickDays = QUICK_DAYS.filter((dayCount) => dayCount >= premiumPackage.minimumDays && dayCount <= premiumPackage.maximumDays);
+    return `
+      <div class="days-picker">
+        <button type="button" class="button small secondary" data-days-step="-1" data-tier="${premiumPackage.tier}" aria-label="Kurangi hari"${chosenDays <= premiumPackage.minimumDays ? ' disabled' : ''}>−</button>
+        <span class="days-value">${chosenDays} hari</span>
+        <button type="button" class="button small secondary" data-days-step="1" data-tier="${premiumPackage.tier}" aria-label="Tambah hari"${chosenDays >= premiumPackage.maximumDays ? ' disabled' : ''}>+</button>
+      </div>
+      <div class="chips days-chips">
+        ${quickDays.map((dayCount) => `<button type="button" class="${dayCount === chosenDays ? 'active' : ''}" data-days-set="${dayCount}" data-tier="${premiumPackage.tier}">${dayCount} hari</button>`).join('')}
+      </div>
+      <div class="muted small-text">Min ${premiumPackage.minimumDays}, maks ${premiumPackage.maximumDays} hari.</div>`;
   }
 
   function renderPackages(packages) {
@@ -118,34 +125,40 @@
     packageContainer.innerHTML = tierGroups.length
       ? tierGroups.map((tierGroup) => {
           const chosenOption = tierGroup.options.find((option) => option.id === chosenOptionByTier[tierGroup.tier]) || tierGroup.options[0];
-          const daysOption = tierGroup.options.find((option) => option.durationDays && !option.permanent);
-          const permOption = tierGroup.options.find((option) => option.permanent);
-          const tierDescriptions = { PREMIUM: 'Cocok buat yang baru mulai.', SULTAN: 'Lebih banyak akses & kuota.', SEPUH: 'Hampir semua fitur terbuka.', FREEDOM: 'Tanpa batas, semua kebuka.' };
+          const chosenDays = chosenOption.permanent ? null : readChosenDays(chosenOption);
+          const tierDescriptions = { PREMIUM: 'Cocok buat yang baru mulai.', SULTAN: 'Kuota gede, 10.000 request sehari.', FREEDOM: 'Tanpa batas, semua kebuka.' };
           return `
           <div class="tile package-card${chosenOption.id === chosenPackageId ? ' chosen' : ''}" data-tier="${tierGroup.tier}">
             <div class="pkg-head">
-              <span class="pkg-rank">${YannApi.escapeText(tierGroup.tier)}</span>
+              <span class="pkg-rank">${YannApi.escapeText(chosenOption.tierName)}</span>
               <span class="pkg-desc">${tierDescriptions[tierGroup.tier] || ''}</span>
             </div>
             <div class="pkg-price-row">
-              <span class="pkg-price">${formatRupiah(chosenOption.price)}</span>
-              <span class="pkg-period">/ ${chosenOption.permanent ? 'permanen' : chosenOption.durationDays + ' hari'}</span>
+              <span class="pkg-price">${formatRupiah(priceForDays(chosenOption, chosenDays))}</span>
+              <span class="pkg-period">/ ${chosenOption.permanent ? 'permanen' : chosenDays + ' hari'}</span>
             </div>
             <div class="pkg-duration-box">
               <span class="pkg-duration-label">MASA AKTIF</span>
               <div class="chips package-options">
                 ${tierGroup.options.map((option) => `
-                  <button type="button" class="${option.id === chosenOption.id ? 'active' : ''}" data-tier="${tierGroup.tier}" data-package-option="${option.id}">${durationText(option)}</button>`).join('')}
+                  <button type="button" class="${option.id === chosenOption.id ? 'active' : ''}" data-tier="${tierGroup.tier}" data-package-option="${option.id}">${option.permanent ? 'Permanen' : 'Atur hari'}</button>`).join('')}
               </div>
+              ${chosenOption.permanent ? '' : daysPickerHtml(chosenOption)}
             </div>
             <div class="pkg-features">
               <span class="pkg-features-label">FITUR</span>
               <ul class="feature-list">${featureListHtml(tierGroup.tier)}</ul>
             </div>
-            <button type="button" class="button pkg-buy" data-package-id="${chosenOption.id}">Upgrade ke ${tierGroup.tier}</button>
+            <button type="button" class="button pkg-buy" data-package-id="${chosenOption.id}">Upgrade ke ${YannApi.escapeText(chosenOption.tierName)}</button>
           </div>`;
         }).join('')
       : '<div class="empty">Paketnya belum ada.</div>';
+  }
+
+  // jumlah hari buat pesanan. Paket permanen nggak pakai hari.
+  function readOrderDays() {
+    const chosenPackage = allPackages.find((premiumPackage) => premiumPackage.id === chosenPackageId);
+    return chosenPackage && !chosenPackage.permanent ? readChosenDays(chosenPackage) : null;
   }
 
   function showMethodPicker(packageId) {
@@ -215,7 +228,7 @@
     const invoiceRows = [
       ['Kode', `<span class="key-text">${YannApi.escapeText(order.orderId)}</span> <button type="button" class="link-button" data-copy="${YannApi.escapeText(order.orderId)}">Salin</button>`],
       ['Paket', YannApi.escapeText(order.packageName)],
-      ['Rank', YannApi.escapeText(order.tier)],
+      ['Rank', YannApi.escapeText(order.tierName || order.tier)],
       ['Durasi', durationText(order)],
       ['Cara bayar', METHOD_NAMES[order.method]],
       ['Harga', formatRupiah(order.amount)],
@@ -359,13 +372,29 @@
       return;
     }
 
+    // atur jumlah hari: tombol − / + geser 1 hari, chip langsung loncat ke jumlah itu
+    const daysButton = clickEvent.target.closest('[data-days-step], [data-days-set]');
+    if (daysButton) {
+      const tierName = daysButton.dataset.tier;
+      const timedPackage = allPackages.find((premiumPackage) => premiumPackage.tier === tierName && !premiumPackage.permanent);
+      if (!timedPackage) return;
+      chosenDaysByTier[tierName] = daysButton.dataset.daysSet
+        ? Number(daysButton.dataset.daysSet)
+        : readChosenDays(timedPackage) + Number(daysButton.dataset.daysStep);
+      chosenDaysByTier[tierName] = readChosenDays(timedPackage);
+      renderPackages(allPackages);
+      return;
+    }
+
     const packageButton = clickEvent.target.closest('[data-package-id]');
     if (packageButton) return showMethodPicker(packageButton.dataset.packageId);
 
     const methodButton = clickEvent.target.closest('[data-method]');
     if (methodButton) {
       methodButton.disabled = true;
-      const orderResult = await YannApi.request('/account/premium/orders', { method: 'POST', body: { packageId: chosenPackageId, method: methodButton.dataset.method } });
+      const orderResult = await YannApi.request('/account/premium/orders', { method: 'POST', body: {
+        packageId: chosenPackageId, method: methodButton.dataset.method, durationDays: readOrderDays()
+      } });
       methodButton.disabled = false;
       if (!orderResult.ok) {
         YannApi.showToast(orderResult.data.message || 'Pesanannya gagal dibuat.');

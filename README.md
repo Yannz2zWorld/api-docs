@@ -44,19 +44,21 @@ Cara bayar cuma muncul kalau udah diisi. Nama gateway nggak pernah tampil di web
 - **Pesanan**: tiap user cuma boleh punya 1 pesanan yang belum beres (dijaga index unik di database).
   Mau ganti paket, batalin dulu. Maksimal 5 pesanan baru per jam. QRIS yang tetap dibayar abis dibatalin tetap masuk.
   Cek invoice pakai kode pesanan: di halaman Price (punya sendiri) dan Dev Panel → Premium (siapa aja).
-- **Paket**: Dev Panel → Premium → Paket Premium. Tiap paket pilih rank-nya (PREMIUM / SULTAN / SEPUH / FREEDOM),
-  30 hari atau permanen.
+- **Paket**: Dev Panel → Premium → Paket Premium. Tiap paket pilih rank-nya (Premium / Kontolodon 🥶 / yare-yare😎),
+  berwaktu atau permanen. Paket berwaktu: pembeli atur sendiri jumlah harinya, harga = harga 30 hari × hari ÷ 30,
+  dibulatin ke atas per Rp100.
 - **Endpoint Premium**: kasih `premium: true` di file plugin. Di Docs otomatis dikunci buat yang belum Premium,
   yang Premium dapet contoh URL lengkap sama `apikey`-nya.
 
 Rank & benefit:
 
-| Rank | Endpoint | Request / hari | 30 hari | Permanen |
-|---|---|---|---|---|
-| PREMIUM | `premium: true` | 1.000 | Rp5.000 | Rp10.000 |
-| SULTAN | + `'SULTAN'` | 3.000 | Rp10.000 | Rp20.000 |
-| SEPUH | + `'SEPUH'` | 7.500 | Rp15.000 | Rp30.000 |
-| FREEDOM | semua | tanpa batas | Rp20.000 | Rp40.000 |
+| Rank (kode) | Endpoint | Request / hari | Harga 30 hari | Durasi | Permanen |
+|---|---|---|---|---|---|
+| Premium (`PREMIUM`) | `premium: true` | 1.000 | Rp5.000 | 7–60 hari | Rp15.000 |
+| Kontolodon 🥶 (`SULTAN`) | `premium: true` | 10.000 | Rp10.000 | 7–60 hari | Rp30.000 |
+| yare-yare😎 (`FREEDOM`) | semua | tanpa batas | Rp15.000 | 14–60 hari | Rp40.000 |
+
+Rank `SEPUH` udah nggak dijual (paketnya dimatiin), yang udah punya tetap jalan.
 
 Jatah request dihitung buat endpoint Premium, reset 00.00 WIB. Rank permanen disimpan di `users.permanent_tier`;
 rank 30 hari yang lebih tinggi kepake dulu sampai habis, abis itu balik ke rank permanennya.

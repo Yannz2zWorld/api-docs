@@ -63,7 +63,7 @@ router.get('/account/premium', apiNeedsLogin, async (request, response, next) =>
 router.post('/account/premium/orders', apiNeedsLogin, async (request, response, next) => {
   try {
     const requestBody = request.body || {};
-    const order = await premiumService.createOrder(request.account.id, requestBody.packageId, requestBody.method);
+    const order = await premiumService.createOrder(request.account.id, requestBody.packageId, requestBody.method, requestBody.durationDays);
     await writeAudit(request, 'create_order', 'order', order.orderId, { amount: order.amount, method: order.method });
     response.status(201).json({ success: true, order: await premiumService.readOrderForUser(request.account.id, order.orderId) });
   } catch (error) {
