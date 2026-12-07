@@ -16,6 +16,18 @@ const loadedEndpoints = [];
 // setelan dari Dev Panel di-cache sebentar, biar tiap request nggak nanya database
 const SETTINGS_CACHE_MS = 15000;
 const ENDPOINT_TIERS = ['FREE', ...premiumService.PACKAGE_TIERS];
+// kategori yang isinya mirip digabung jadi satu di Docs & Panel. Kategori dari setelan Panel tetap menang.
+const CATEGORY_MERGES = {
+  'Ai Image': 'Ai',
+  'Anime Hen': 'Anime',
+  Ephoto: 'Maker', Textpro: 'Maker', Canvas: 'Maker',
+  Editor: 'Image',
+  Audio: 'Music',
+  Asupan: 'Random', Cecan: 'Random',
+  Meme: 'Fun',
+  Information: 'Berita',
+  Uploader: 'Tools'
+};
 let settingsByPath = new Map();
 let settingsLoadedAt = 0;
 
@@ -54,7 +66,7 @@ function describeEndpoint(endpoint, settingRow) {
   const requiredTier = readRequiredTier(endpoint, settingRow);
   return {
     name: (settingRow && settingRow.custom_name) || endpoint.name,
-    category: (settingRow && settingRow.custom_category) || endpoint.category || 'Lainnya',
+    category: (settingRow && settingRow.custom_category) || CATEGORY_MERGES[endpoint.category] || endpoint.category || 'Lainnya',
     path: endpoint.path,
     method: endpoint.method,
     description: (settingRow && settingRow.custom_description) || endpoint.description || '',
@@ -97,7 +109,7 @@ async function checkPremiumAccess(request, response, requiredTier) {
 
 // ---------- Clone: fitur yang sama dari sumber beda ----------
 // Docs cuma nampilin 1 per fitur. Kalau yang utama error dari sumbernya, request yang sama dicoba ke clone berikutnya.
-const SOURCE_ORDER = ['local', 'nexray', 'theresav', 'kyzz'];
+const SOURCE_ORDER = ['local', 'nexray', 'theresav', 'kyzz', 'pitucode'];
 const CATEGORY_ALIASES = { download: 'downloader', game: 'games', news: 'berita' };
 // fitur sama, nama beda
 const NAME_ALIASES = { yts: 'youtube', npm: 'npmjs', lirik: 'lyrics', cnbc: 'cnbcindonesia', hdvid: 'hdvideo', duckai: 'duck' };
@@ -291,7 +303,7 @@ async function listEndpointsForPanel() {
     return {
       ...describeEndpoint(endpoint, settingRow),
       fileName: endpoint.name,
-      fileCategory: endpoint.category || 'Lainnya',
+      fileCategory: CATEGORY_MERGES[endpoint.category] || endpoint.category || 'Lainnya',
       fileDescription: endpoint.description || '',
       fileRequiredTier: endpoint.requiredTier,
       customName: (settingRow && settingRow.custom_name) || '',

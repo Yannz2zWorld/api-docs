@@ -83,6 +83,7 @@ Endpoint bisa dari file plugin lokal atau proxy ke API luar:
 | nexray | plugin/ai/, plugin/maker/, dll (1 file per endpoint) | 371 | tidak |
 | theresav | plugin/bypass/, plugin/cecan/, plugin/search/wagroup.js | 17 | ya, env `THERESAV_API_KEY` |
 | kyzz | plugin/kyzz/ (subfolder per kategori) | 747 | ya, env `KYZZ_API_KEY` |
+| pitucode | plugin/search/wagroupv2.js | 1 | ya, env `PITUCODE_API_KEY` |
 
 Di Docs, endpoint dari luar tampil biasa (asal nggak kelihatan). Di Dev Panel, ada badge sumber dan filter per sumber.
 Media hasil dari luar di-upload ulang ke CDN sendiri biar link-nya nggak bocor.
@@ -92,6 +93,7 @@ Path kyzz yang bentrok sama endpoint lama dikasih akhiran `-v2`.
 (urutan: lokal, nexray, theresav, kyzz). Kalau yang utama error dari sumbernya, request otomatis dicoba ke clone berikutnya.
 Path clone tetap jalan kalau dipanggil langsung. Diatur di `services/endpointService.js`.
 Daftar endpoint di Docs dan Panel diurutkan A–Z (kategori, lalu nama).
+Kategori yang mirip digabung lewat `CATEGORY_MERGES` di `services/endpointService.js` (misal Anime Hen → Anime, Ephoto/Textpro/Canvas → Maker).
 
 **Bahasa**: tombol EN / Indo di pojok atas tiap halaman. Teks asli web bahasa Indonesia; terjemahan Inggrisnya
 ada di kamus `ENGLISH_TEXTS` dan `ENGLISH_PATTERNS` di `views/assets/common.js`. Pilihan disimpan di browser.
