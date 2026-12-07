@@ -133,7 +133,7 @@ const SAME_FEATURE_PATHS = {
 };
 // cadangan terakhir dari fitur lain yang bisa ngerjain hal yang sama (tetap tampil sendiri di Docs)
 const EXTRA_FALLBACK_PATHS = {
-  '/api/downloader/ytmp4': ['/api/download/aio']
+  '/api/downloader/ytmp4': ['/api/downloader/aio', '/api/download/aio']
 };
 const PARAMETER_ALIASES = [
   ['q', 'query', 'text', 'search', 'keyword', 'prompt', 'message', 'pesan', 'question', 'ask'],

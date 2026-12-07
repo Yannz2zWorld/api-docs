@@ -33,6 +33,10 @@ async function uploadBuffer(fileBuffer, fileName, mimeType = 'application/octet-
 async function uploadFromLink(fileLink, fileName) {
   const sourceResponse = await fetch(fileLink, { signal: AbortSignal.timeout(60000) });
   if (!sourceResponse.ok) throw Object.assign(new Error('File sumber gagal diambil.'), { code: `SOURCE_HTTP_${sourceResponse.status}` });
+  // link ke halaman web / JSON bukan file, nggak di-upload (yang manggil tetap pakai link aslinya)
+  if (/text\/html|application\/json/i.test(sourceResponse.headers.get('content-type') || '')) {
+    throw Object.assign(new Error('Link-nya bukan file.'), { code: 'NOT_A_FILE' });
+  }
   const fileBuffer = Buffer.from(await sourceResponse.arrayBuffer());
   return uploadBuffer(fileBuffer, fileName, sourceResponse.headers.get('content-type') || undefined);
 }
