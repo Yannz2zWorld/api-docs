@@ -78,6 +78,7 @@ Endpoint bisa dari file plugin lokal atau proxy ke API luar:
 | Sumber | File | Jumlah | Apikey |
 |--------|------|--------|--------|
 | nexray | plugin/ai/, plugin/maker/, dll (1 file per endpoint) | 372 | tidak |
+| theresav | plugin/bypass/, plugin/cecan/ | 16 | ya, env `THERESAV_API_KEY` |
 
 Di Docs, endpoint dari luar tampil biasa (asal nggak kelihatan). Di Dev Panel, ada badge sumber dan filter per sumber.
 Media hasil dari luar di-upload ulang ke CDN sendiri biar link-nya nggak bocor.
