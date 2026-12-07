@@ -245,6 +245,7 @@ details.endpoint[open] { box-shadow: 6px 6px 0 var(--ink); }
 .package-card { display: flex; flex-direction: column; gap: 6px; }
 .package-price { font-family: var(--mono); font-size: 24px; font-weight: 700; }
 .package-card .button { margin-top: auto; }
+.package-card .badge { align-self: flex-start; }
 .qris-box { display: grid; justify-items: center; gap: 10px; text-align: center; }
 .qris-image { width: min(260px, 100%); aspect-ratio: 1; background: #fff; border: var(--border); box-shadow: var(--shadow); padding: 10px; object-fit: contain; }
 .total-amount { font-family: var(--mono); font-size: 28px; font-weight: 700; }

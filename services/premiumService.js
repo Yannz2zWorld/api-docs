@@ -11,6 +11,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const MAXIMUM_OPEN_ORDERS = 3;
 const MANUAL_ORDER_HOURS = 24;
 const PAYMENT_METHODS = ['qris_auto', 'qris_manual', 'gopay', 'dana'];
+// rank yang bisa dibeli, urut dari paling rendah
+const PACKAGE_TIERS = ['PREMIUM', 'SULTAN', 'SEPUH', 'FREEDOM'];
 const ORDER_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 class PremiumError extends Error {
@@ -28,13 +30,17 @@ function makeOrderCode() {
 }
 
 function describePackage(packageRow) {
-  return { id: packageRow.id, name: packageRow.name, price: packageRow.price, durationDays: packageRow.duration_days, active: packageRow.active };
+  return {
+    id: packageRow.id, name: packageRow.name, tier: packageRow.tier, price: packageRow.price,
+    durationDays: packageRow.duration_days, active: packageRow.active
+  };
 }
 
 function describeOrder(orderRow) {
   return {
     orderId: orderRow.id,
     packageName: orderRow.package_name,
+    tier: orderRow.tier,
     durationDays: orderRow.duration_days,
     method: orderRow.method,
     amount: orderRow.amount,
@@ -55,7 +61,8 @@ function readPremiumState(userRow) {
   if (userService.isOwnerEmail(userRow.email)) return { isPremium: true, expiresAt: null, isOwner: true };
   const hasPaidTier = userRow.tier && !['FREE', 'OWNER'].includes(userRow.tier);
   const notExpired = !userRow.tier_expires_at || new Date(userRow.tier_expires_at) > new Date();
-  return { isPremium: Boolean(hasPaidTier && notExpired), expiresAt: hasPaidTier && notExpired ? userRow.tier_expires_at : null, isOwner: false };
+  const isPremium = Boolean(hasPaidTier && notExpired);
+  return { isPremium, tier: isPremium ? userRow.tier : 'FREE', expiresAt: isPremium ? userRow.tier_expires_at : null, isOwner: false };
 }
 
 async function readUserPremium(userId) {
@@ -138,7 +145,9 @@ async function readQrisManualImage() {
 
 // ---------- Paket ----------
 async function listPackages(includeInactive = false) {
-  const packageRows = await query('SELECT * FROM premium_packages WHERE $1 OR active ORDER BY active DESC, price ASC', [includeInactive]);
+  const packageRows = await query(`SELECT * FROM premium_packages WHERE $1 OR active
+      ORDER BY active DESC, array_position($2::text[], tier), price ASC`,
+    [includeInactive, PACKAGE_TIERS]);
   return packageRows.map(describePackage);
 }
 
@@ -147,6 +156,7 @@ function readPackageProblem(packageInput) {
   const price = Number(packageInput.price);
   const durationDays = Number(packageInput.durationDays);
   if (packageName.length < 2 || packageName.length > 40) return 'Nama paket 2–40 huruf.';
+  if (!PACKAGE_TIERS.includes(packageInput.tier)) return 'Pilih rank-nya: PREMIUM, SULTAN, SEPUH, atau FREEDOM.';
   if (!Number.isInteger(price) || price < 1000 || price > 10000000) return 'Harga minimal Rp1.000, tanpa titik atau koma.';
   if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650) return 'Durasi 1 sampai 3650 hari.';
   return '';
@@ -157,15 +167,15 @@ async function savePackage(packageInput) {
   if (packageInput.id) {
     if (!UUID_PATTERN.test(packageInput.id)) return null;
     const [packageRow] = await query(
-      `UPDATE premium_packages SET name = $2, price = $3, duration_days = $4, active = $5, updated_at = NOW()
+      `UPDATE premium_packages SET name = $2, tier = $3, price = $4, duration_days = $5, active = $6, updated_at = NOW()
         WHERE id = $1 RETURNING *`,
-      [packageInput.id, packageName, Number(packageInput.price), Number(packageInput.durationDays), packageInput.active !== false]
+      [packageInput.id, packageName, packageInput.tier, Number(packageInput.price), Number(packageInput.durationDays), packageInput.active !== false]
     );
     return packageRow ? describePackage(packageRow) : null;
   }
   const [packageRow] = await query(
-    'INSERT INTO premium_packages (name, price, duration_days, active) VALUES ($1, $2, $3, $4) RETURNING *',
-    [packageName, Number(packageInput.price), Number(packageInput.durationDays), packageInput.active !== false]
+    'INSERT INTO premium_packages (name, tier, price, duration_days, active) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+    [packageName, packageInput.tier, Number(packageInput.price), Number(packageInput.durationDays), packageInput.active !== false]
   );
   return describePackage(packageRow);
 }
@@ -202,11 +212,11 @@ async function createOrder(userId, packageId, method) {
     orderValues.expiredAt = gatewayInvoice.expired_at || null;
   }
   const [orderRow] = await query(
-    `INSERT INTO premium_orders (id, user_id, package_id, package_name, duration_days, method, amount, fee, total, net_amount,
+    `INSERT INTO premium_orders (id, user_id, package_id, package_name, tier, duration_days, method, amount, fee, total, net_amount,
             gateway_invoice_id, qr_string, expired_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
     [
-      orderValues.orderId, userId, packageRow.id, packageRow.name, packageRow.duration_days, method,
+      orderValues.orderId, userId, packageRow.id, packageRow.name, packageRow.tier, packageRow.duration_days, method,
       orderValues.amount, orderValues.fee, orderValues.total, orderValues.netAmount,
       orderValues.gatewayInvoiceId, orderValues.qrString, orderValues.expiredAt
     ]
@@ -214,22 +224,29 @@ async function createOrder(userId, packageId, method) {
   return describeOrder(orderRow);
 }
 
-// tandai lunas + tambah masa Premium. Satu query, aman dipanggil berkali-kali (webhook retry).
+// tandai lunas + kasih rank paketnya + tambah masa aktif. Satu query, aman dipanggil berkali-kali (webhook retry).
+// Kalau rank user yang masih aktif lebih tinggi dari paket yang dibeli, rank-nya nggak turun, cuma masanya nambah.
 async function markOrderPaid(orderId, netAmount, reviewerId = null) {
   const updatedRows = await query(
     `WITH paid_order AS (
        UPDATE premium_orders SET status = 'paid', paid_at = NOW(), net_amount = COALESCE($2, net_amount, amount), reviewed_by = $3
         WHERE id = $1 AND status IN ('pending', 'checking', 'expired')
-        RETURNING user_id, duration_days
+        RETURNING user_id, duration_days, tier
      )
      UPDATE users SET
-            tier = CASE WHEN users.tier = 'OWNER' THEN users.tier ELSE 'PREMIUM' END,
+            tier = CASE
+                     WHEN users.tier = 'OWNER' THEN users.tier
+                     WHEN (users.tier_expires_at IS NULL OR users.tier_expires_at > NOW())
+                      AND COALESCE(array_position($4::text[], users.tier), 0) > array_position($4::text[], paid_order.tier)
+                     THEN users.tier
+                     ELSE paid_order.tier
+                   END,
             tier_expires_at = GREATEST(NOW(), COALESCE(CASE WHEN users.tier NOT IN ('FREE', 'OWNER') THEN users.tier_expires_at END, NOW()))
                               + make_interval(days => paid_order.duration_days),
             updated_at = NOW()
        FROM paid_order WHERE users.id = paid_order.user_id
      RETURNING users.id`,
-    [orderId, netAmount !== null && netAmount !== undefined && Number.isFinite(Number(netAmount)) ? Number(netAmount) : null, reviewerId]
+    [orderId, netAmount !== null && netAmount !== undefined && Number.isFinite(Number(netAmount)) ? Number(netAmount) : null, reviewerId, PACKAGE_TIERS]
   );
   return updatedRows.length > 0;
 }

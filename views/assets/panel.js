@@ -220,7 +220,7 @@
       ? premiumPackages.map((premiumPackage) => `
           <div class="tile list-item">
             <span class="list-main"><span class="list-title">${YannApi.escapeText(premiumPackage.name)}</span><br>
-              <span class="muted small-text">${formatRupiah(premiumPackage.price)} · ${premiumPackage.durationDays} hari</span></span>
+              <span class="muted small-text">${premiumPackage.tier} · ${formatRupiah(premiumPackage.price)} · ${premiumPackage.durationDays} hari</span></span>
             <span class="badge ${premiumPackage.active ? 'good' : ''}">${premiumPackage.active ? 'Aktif' : 'Mati'}</span>
             <button type="button" class="button small secondary" data-edit-package="${premiumPackage.id}">Edit</button>
           </div>`).join('')
@@ -298,6 +298,7 @@
     if (!premiumPackage) return;
     packageForm.elements.id.value = premiumPackage.id;
     packageForm.elements.name.value = premiumPackage.name;
+    packageForm.elements.tier.value = premiumPackage.tier;
     packageForm.elements.price.value = premiumPackage.price;
     packageForm.elements.durationDays.value = premiumPackage.durationDays;
     packageForm.elements.active.checked = premiumPackage.active;
@@ -314,6 +315,7 @@
       body: {
         id: packageForm.elements.id.value || undefined,
         name: packageForm.elements.name.value,
+        tier: packageForm.elements.tier.value,
         price: Number(packageForm.elements.price.value),
         durationDays: Number(packageForm.elements.durationDays.value),
         active: packageForm.elements.active.checked

@@ -27,7 +27,7 @@
 
   function premiumText(premium) {
     if (premium.isOwner) return 'Kamu developer, semua endpoint Premium udah kebuka.';
-    if (premium.isPremium) return `Premium kamu aktif sampai ${YannApi.formatTime(premium.expiresAt)}.`;
+    if (premium.isPremium) return `Rank ${premium.tier} kamu aktif sampai ${YannApi.formatTime(premium.expiresAt)}.`;
     return 'Kamu belum Premium. Pilih paket di bawah buat buka endpoint Premium.';
   }
 
@@ -45,6 +45,7 @@
     packageContainer.innerHTML = packages.length
       ? packages.map((premiumPackage) => `
           <div class="tile package-card${premiumPackage.id === chosenPackageId ? ' chosen' : ''}">
+            <span class="badge good">${YannApi.escapeText(premiumPackage.tier)}</span>
             <div class="list-title">${YannApi.escapeText(premiumPackage.name)}</div>
             <div class="package-price">${formatRupiah(premiumPackage.price)}</div>
             <div class="muted small-text">${premiumPackage.durationDays} hari</div>
