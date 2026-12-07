@@ -6,7 +6,11 @@
 const crypto = require('crypto');
 const { query } = require('../lib/db');
 
-const KEY_PREFIX = 'yannz_live_';
+// Format key baru: zeroapikey- + 15 huruf/angka acak (contoh zeroapikey-k7Qx2mP9aZ1bR4t).
+// Key lama yannz_live_... tetap jalan karena dicocokkan lewat hash.
+const KEY_PREFIX = 'zeroapikey-';
+const KEY_RANDOM_LENGTH = 15;
+const KEY_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
 function hashKey(plainKey) {
   return crypto.createHash('sha256').update(String(plainKey)).digest('hex');
@@ -48,7 +52,9 @@ async function readActiveKey(userId) {
 
 // Cabut key lama, bikin yang baru. Hasil: isi key.
 async function makeNewKey(userId) {
-  const plainKey = KEY_PREFIX + crypto.randomBytes(24).toString('base64url');
+  let randomPart = '';
+  for (let letterIndex = 0; letterIndex < KEY_RANDOM_LENGTH; letterIndex++) randomPart += KEY_LETTERS[crypto.randomInt(KEY_LETTERS.length)];
+  const plainKey = KEY_PREFIX + randomPart;
   await query(`UPDATE api_keys SET status = 'revoked', revoked_at = NOW() WHERE user_id = $1 AND status = 'active'`, [userId]);
   await query(
     'INSERT INTO api_keys (user_id, name, key_hash, key_prefix, key_encrypted) VALUES ($1, $2, $3, $4, $5)',

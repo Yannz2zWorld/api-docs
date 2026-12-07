@@ -113,7 +113,7 @@ function sendPage(response, pageName, statusCode = 200) {
   }
   let pageHtml = pageCache.get(pageName);
   // Animasi pembuka cuma sekali per sesi browser (cookie tanpa masa berlaku = hilang saat browser ditutup).
-  if (!/(?:^|;\s*)yannz_intro=1/.test(response.req.headers.cookie || '')) {
+  if (!['404', 'maintenance'].includes(pageName) && !/(?:^|;\s*)yannz_intro=1/.test(response.req.headers.cookie || '')) {
     pageHtml = pageHtml.replace('<html lang="id">', '<html lang="id" class="intro">');
     response.append('Set-Cookie', 'yannz_intro=1; Path=/; SameSite=Lax; Secure; HttpOnly');
   }

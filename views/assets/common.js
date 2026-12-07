@@ -148,17 +148,63 @@ window.YannApi = (function () {
   }
 
   // Navigasi atas: tampilkan "Dev Panel" untuk developer, sambungkan tombol logout.
-  // Animasi abis login: layar ketutup sebentar, kotak "Halo, nama!" dicap.
-  function showWelcome(displayName) {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const welcomeScreen = document.createElement('div');
-    welcomeScreen.className = 'welcome-screen';
-    welcomeScreen.innerHTML = `<div class="welcome-stamp">Halo, ${escapeText(String(displayName || '').split(' ')[0] || 'kamu')}!</div>`;
-    document.body.appendChild(welcomeScreen);
-    welcomeScreen.addEventListener('animationend', (animationEvent) => {
-      if (animationEvent.target === welcomeScreen) welcomeScreen.remove();
-    });
+  // Animasi masuk 5 detik: grid, logo dicap, judul diketik, tagline, bar loading.
+  // Dipakai buat pembuka web (sekali per sesi) dan abis login. Ketuk di mana aja buat lewati.
+  const ENTRANCE_MILLISECONDS = 5000;
+  let entranceScreen = null;
+
+  function closeEntrance() {
+    if (!entranceScreen) return;
+    const closingScreen = entranceScreen;
+    entranceScreen = null;
+    closingScreen.classList.add('closing');
+    document.documentElement.classList.remove('intro', 'entrance-playing');
+    setTimeout(() => closingScreen.remove(), 320);
   }
+
+  function playEntrance(titleText, taglineText) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.remove('intro');
+      return;
+    }
+    if (entranceScreen) entranceScreen.remove();
+    document.documentElement.classList.add('entrance-playing');
+    entranceScreen = document.createElement('div');
+    entranceScreen.className = 'entrance-screen';
+    entranceScreen.setAttribute('role', 'status');
+    entranceScreen.innerHTML = `
+      <div class="entrance-grid"></div>
+      <div class="entrance-logo"><img src="/assets/favicon.png" alt="" width="80" height="80"></div>
+      <div class="entrance-title">${escapeText(titleText)}</div>
+      <div class="entrance-tagline">${escapeText(taglineText)}</div>
+      <div class="entrance-bar"><span></span></div>
+      <div class="entrance-percent">0%</div>
+      <div class="entrance-skip">ketuk di mana aja buat lewati</div>`;
+    document.body.appendChild(entranceScreen);
+    document.documentElement.classList.remove('intro');
+    entranceScreen.addEventListener('click', closeEntrance);
+
+    // Angka persen ngikutin bar loading.
+    const percentElement = entranceScreen.querySelector('.entrance-percent');
+    const startTime = performance.now();
+    const playingScreen = entranceScreen;
+    function drawPercent(now) {
+      if (entranceScreen !== playingScreen) return;
+      const progress = Math.min(1, (now - startTime) / (ENTRANCE_MILLISECONDS - 400));
+      percentElement.textContent = Math.round(100 * progress) + '%';
+      if (progress < 1) requestAnimationFrame(drawPercent);
+    }
+    requestAnimationFrame(drawPercent);
+    setTimeout(() => { if (entranceScreen === playingScreen) closeEntrance(); }, ENTRANCE_MILLISECONDS);
+  }
+
+  // Pembuka web: server ngasih class "intro" di <html> buat kunjungan pertama per sesi.
+  // Kalau barusan login, yang diputar animasi "Halo, nama!" aja (di setupTopbar).
+  if (document.documentElement.classList.contains('intro') && !/(?:^|;\s*)yannz_welcome=1/.test(document.cookie)) {
+    playEntrance('Yannz API', 'API simpel buat bot dan project kamu');
+  }
+  // Jaga-jaga: kalau animasi "Halo" nggak jadi diputar, halaman jangan ketahan.
+  setTimeout(() => { if (!entranceScreen) document.documentElement.classList.remove('intro'); }, 2500);
 
   async function setupTopbar() {
     const logoutButton = document.querySelector('[data-action="logout"]');
@@ -174,7 +220,10 @@ window.YannApi = (function () {
     if (loginLink) loginLink.hidden = Boolean(account);
     if (account && /(?:^|;\s*)yannz_welcome=1/.test(document.cookie)) {
       document.cookie = 'yannz_welcome=; Max-Age=0; Path=/; Secure; SameSite=Lax';
-      showWelcome(account.accountName || account.name);
+      const firstName = String(account.accountName || account.name || '').split(' ')[0] || 'kamu';
+      playEntrance(`Halo, ${firstName}!`, 'Bentar ya, lagi nyiapin dashboard kamu');
+    } else if (!entranceScreen) {
+      document.documentElement.classList.remove('intro');
     }
     return account;
   }
