@@ -139,14 +139,18 @@
   });
 
   const account = await YannApi.setupTopbar();
-  if (account) {
-    isLoggedIn = true;
-    YannApi.startPresence();
-    const keyResult = await YannApi.request('/account/api-key');
-    if (keyResult.ok) {
-      userPremium = keyResult.data.premium;
-      userApiKey = keyResult.data.apiKey && keyResult.data.apiKey.plainKey ? keyResult.data.apiKey.plainKey : '';
-    }
+  // daftar endpoint cuma kebuka buat yang udah login (biar nggak gampang di-scrape)
+  if (!account) {
+    categoryContainer.innerHTML = '';
+    endpointList.innerHTML = '<div class="card section empty">Masuk dulu buat lihat daftar endpoint.<br><span class="small-text">Daftarnya cuma kebuka buat yang udah login.</span><br><a class="button small" href="/?next=/docs">Masuk</a></div>';
+    return;
+  }
+  isLoggedIn = true;
+  YannApi.startPresence();
+  const keyResult = await YannApi.request('/account/api-key');
+  if (keyResult.ok) {
+    userPremium = keyResult.data.premium;
+    userApiKey = keyResult.data.apiKey && keyResult.data.apiKey.plainKey ? keyResult.data.apiKey.plainKey : '';
   }
 
   const endpointResult = await YannApi.request('/api/endpoints');

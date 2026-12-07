@@ -13,7 +13,7 @@ const maintenanceService = require('./services/maintenanceService');
 const endpointService = require('./services/endpointService');
 const { healthCheck, checkSchema } = require('./lib/db');
 const { classifyDatabaseError, missingAuthConfig } = require('./lib/authErrors');
-const { loadAccount, pageNeedsLogin } = require('./lib/session');
+const { loadAccount, pageNeedsLogin, apiNeedsLogin } = require('./lib/session');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -70,16 +70,15 @@ app.use((request, response, next) => {
   response.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   response.set('Cross-Origin-Opener-Policy', 'same-origin');
   response.set('Cross-Origin-Resource-Policy', 'same-origin');
-  response.set('Cross-Origin-Embedder-Policy', 'credentialless');
   response.set('X-DNS-Prefetch-Control', 'off');
   response.set('X-Download-Options', 'noopen');
   response.set('X-Permitted-Cross-Domain-Policies', 'none');
   response.set('Content-Security-Policy', [
     "default-src 'none'",
-    "script-src 'self'",
+    "script-src 'self' https://challenges.cloudflare.com",
     "style-src 'self'",
     "img-src 'self' data: https:",
-    "connect-src 'self'",
+    "connect-src 'self' https://challenges.cloudflare.com",
     "font-src 'self'",
     "frame-src https://challenges.cloudflare.com",
     "frame-ancestors 'none'",
@@ -133,16 +132,11 @@ app.use(['/auth', '/account', '/panel'], (request, response, next) => {
 // JS & CSS di-minify + di-obfuscate supaya nggak gampang di-copy/download
 const obfuscatedAssets = new Map();
 function obfuscateJs(source) {
-  let r = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(?<![:'"])\/\/[^\n]*/g, '');
-  r = r.replace(/\n\s*\n/g, '\n').replace(/  +/g, ' ').trim();
-  // variable mangling: rename common local names
-  const mangles = [
-    [/\bresponse\b/g, '_r'], [/\brequest\b/g, '_q'], [/\belement\b/g, '_e'],
-    [/\bcontainer\b/g, '_c'], [/\bcallback\b/g, '_cb'], [/\boptions\b/g, '_o'],
-    [/\bhandler\b/g, '_h'], [/\btarget\b/g, '_t'], [/\bparent\b/g, '_p']
-  ];
-  for (const [pattern, replacement] of mangles) r = r.replace(pattern, replacement);
-  return r;
+  // hapus komentar lalu rapatkan spasi & baris kosong. Nggak nyentuh nama identifier
+  // supaya properti browser (event.target, select.options, dll) nggak rusak.
+  let minified = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(?<![:'"])\/\/[^\n]*/g, '');
+  minified = minified.replace(/\n\s*\n/g, '\n').replace(/^[ \t]+/gm, '').trim();
+  return minified;
 }
 function getObfuscatedAsset(fileName) {
   if (obfuscatedAssets.has(fileName)) return obfuscatedAssets.get(fileName);
@@ -234,7 +228,7 @@ app.use(premiumRoutes.router);
 
 // ---------- Endpoint dari plugin/ ----------
 endpointService.loadEndpoints(app);
-app.get('/api/endpoints', async (request, response, next) => {
+app.get('/api/endpoints', apiNeedsLogin, async (request, response, next) => {
   try {
     response.set('Cache-Control', 'no-store');
     const endpoints = await endpointService.listEndpoints();
