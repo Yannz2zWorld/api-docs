@@ -83,6 +83,11 @@ Endpoint bisa dari file plugin lokal atau proxy ke API luar:
 
 Di Docs, endpoint dari luar tampil biasa (asal nggak kelihatan). Di Dev Panel, ada badge sumber dan filter per sumber.
 Media hasil dari luar di-upload ulang ke CDN sendiri biar link-nya nggak bocor.
-Path kyzz yang bentrok sama endpoint lama dikasih akhiran `-v2`. Parameter yang aslinya upload file diisi link file.
+Path kyzz yang bentrok sama endpoint lama dikasih akhiran `-v2`.
+
+**Clone**: fitur yang sama dari sumber beda (misal `/api/ai/gemini` & `/api/ai/gemini-v2`) cuma tampil 1 di Docs
+(urutan: lokal, nexray, theresav, kyzz). Kalau yang utama error dari sumbernya, request otomatis dicoba ke clone berikutnya.
+Path clone tetap jalan kalau dipanggil langsung. Diatur di `services/endpointService.js`.
+ Parameter yang aslinya upload file diisi link file.
 
 Di Docs tiap endpoint ada contoh kode (cURL, Python, Node.js, PHP, JavaScript), dan hasil Coba yang berisi gambar / video / audio / file langsung ditampilin.

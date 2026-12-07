@@ -95,6 +95,90 @@ async function checkPremiumAccess(request, response, requiredTier) {
   return null;
 }
 
+// ---------- Clone: fitur yang sama dari sumber beda ----------
+// Docs cuma nampilin 1 per fitur. Kalau yang utama error dari sumbernya, request yang sama dicoba ke clone berikutnya.
+const SOURCE_ORDER = ['local', 'nexray', 'theresav', 'kyzz'];
+const CATEGORY_ALIASES = { download: 'downloader', game: 'games', news: 'berita' };
+// fitur sama, nama beda
+const NAME_ALIASES = { yts: 'youtube', npm: 'npmjs', lirik: 'lyrics', cnbc: 'cnbcindonesia', hdvid: 'hdvideo', duckai: 'duck' };
+const PARAMETER_ALIASES = [
+  ['q', 'query', 'text', 'search', 'keyword', 'prompt', 'message', 'pesan', 'question', 'ask'],
+  ['url', 'link', 'videourl', 'video_url']
+];
+const cloneGroups = new Map();
+
+// contoh: /api/ai/gemini & /api/ai/gemini-v2, /api/berita/cnn & /api/news/cnn,
+// /api/downloader/v1/instagram & /api/download/instagram -> kunci sama
+function readCloneKey(endpoint) {
+  const pathParts = endpoint.path.replace(/-v\d+$/, '').split('/').slice(2).filter((pathPart) => !/^v\d+$/i.test(pathPart));
+  const categoryPart = String(pathParts.shift() || '').toLowerCase();
+  const namePart = pathParts.join('').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return (CATEGORY_ALIASES[categoryPart] || categoryPart) + '/' + (NAME_ALIASES[namePart] || namePart);
+}
+
+function addToCloneGroup(endpoint) {
+  const cloneKey = readCloneKey(endpoint);
+  if (!cloneGroups.has(cloneKey)) cloneGroups.set(cloneKey, []);
+  const cloneGroup = cloneGroups.get(cloneKey);
+  cloneGroup.push(endpoint);
+  // yang utama: sumber lokal dulu, terus nexray, theresav, kyzz. Path tanpa -v2 didahulukan.
+  cloneGroup.sort((firstEndpoint, secondEndpoint) =>
+    (SOURCE_ORDER.indexOf(firstEndpoint.source || 'local') - SOURCE_ORDER.indexOf(secondEndpoint.source || 'local'))
+    || (firstEndpoint.path.length - secondEndpoint.path.length));
+}
+
+// error dari sumber (server mati, kelamaan, ditolak) -> boleh pindah ke clone. Error 400 = input user salah, nggak dipindah.
+function isSourceProblem(error) {
+  const statusCode = Number(error && error.statusCode);
+  return !statusCode || statusCode >= 500 || [401, 403, 404, 408, 429].includes(statusCode);
+}
+
+// nama parameter clone bisa beda (q vs query), nilainya dipindahin. null = clone nggak bisa dipakai.
+function mapValuesForClone(givenValues, cloneEndpoint) {
+  const cloneValues = {};
+  const usedNames = new Set();
+  for (const parameter of cloneEndpoint.parameters) {
+    if (givenValues[parameter.name] !== undefined && givenValues[parameter.name] !== '') {
+      cloneValues[parameter.name] = givenValues[parameter.name];
+      usedNames.add(parameter.name);
+      continue;
+    }
+    const aliasGroup = PARAMETER_ALIASES.find((parameterGroup) => parameterGroup.includes(parameter.name.toLowerCase()));
+    const aliasName = aliasGroup && Object.keys(givenValues).find((givenName) => !usedNames.has(givenName) && aliasGroup.includes(givenName.toLowerCase()));
+    if (aliasName) {
+      cloneValues[parameter.name] = givenValues[aliasName];
+      usedNames.add(aliasName);
+    }
+  }
+  const leftoverNames = Object.keys(givenValues).filter((givenName) => !usedNames.has(givenName));
+  const missingParameters = cloneEndpoint.parameters.filter((parameter) => parameter.required && cloneValues[parameter.name] === undefined);
+  if (missingParameters.length === 1 && leftoverNames.length === 1) {
+    cloneValues[missingParameters[0].name] = givenValues[leftoverNames[0]];
+    return cloneValues;
+  }
+  return missingParameters.length ? null : cloneValues;
+}
+
+// coba clone satu-satu. Clone yang dihapus / rank-nya lebih tinggi dari endpoint asal dilewati.
+async function runClones(endpoint, requiredTier, givenValues, request) {
+  const settingMap = await readEndpointSettings();
+  for (const cloneEndpoint of cloneGroups.get(readCloneKey(endpoint)) || []) {
+    if (cloneEndpoint === endpoint) continue;
+    const cloneSettingRow = settingMap.get(cloneEndpoint.path);
+    if (cloneSettingRow && cloneSettingRow.deleted) continue;
+    const cloneTier = readRequiredTier(cloneEndpoint, cloneSettingRow);
+    if (cloneTier && (!requiredTier || ENDPOINT_TIERS.indexOf(cloneTier) > ENDPOINT_TIERS.indexOf(requiredTier))) continue;
+    const cloneValues = mapValuesForClone(givenValues, cloneEndpoint);
+    if (!cloneValues) continue;
+    try {
+      return { found: true, result: await cloneEndpoint.run({ values: cloneValues, request, cdn: cdnUploadService }) };
+    } catch (cloneError) {
+      console.error(`Clone ${cloneEndpoint.path} juga gagal:`, (cloneError && cloneError.code) || (cloneError && cloneError.message) || cloneError);
+    }
+  }
+  return { found: false };
+}
+
 function makeEndpointHandler(endpoint) {
   return async function handleEndpoint(request, response) {
     const settingRow = (await readEndpointSettings()).get(endpoint.path);
@@ -124,6 +208,10 @@ function makeEndpointHandler(endpoint) {
       response.json({ status: true, creator: settings.creatorName, result: endpointResult });
     } catch (error) {
       console.error(`Endpoint ${endpoint.path} gagal:`, (error && error.code) || (error && error.message) || error);
+      if (isSourceProblem(error) && !response.headersSent) {
+        const cloneAnswer = await runClones(endpoint, requiredTier, givenValues, request);
+        if (cloneAnswer.found) return response.json({ status: true, creator: settings.creatorName, result: cloneAnswer.result });
+      }
       const statusCode = Number(error && error.statusCode) || 500;
       const publicMessage = (error && error.publicMessage) || 'Endpoint lagi error. Coba lagi nanti ya.';
       if (!response.headersSent) response.status(statusCode).json({ status: false, creator: settings.creatorName, message: publicMessage });
@@ -141,6 +229,7 @@ function registerEndpoint(app, endpoint, fileName, usedPaths) {
   endpoint.requiredTier = endpoint.premium === true ? 'PREMIUM' : (endpoint.premium || null);
   usedPaths.add(endpoint.path);
   loadedEndpoints.push(endpoint);
+  addToCloneGroup(endpoint);
   if (endpoint.method === 'POST') app.post(endpoint.path, makeEndpointHandler(endpoint));
   else app.get(endpoint.path, makeEndpointHandler(endpoint));
 }
@@ -176,11 +265,14 @@ function loadEndpoints(app) {
   return loadedEndpoints;
 }
 
-// buat Docs: yang disembunyiin & dihapus nggak ikut
+// buat Docs: yang disembunyiin & dihapus nggak ikut, clone juga (cuma yang utama per fitur yang tampil)
 async function listEndpoints() {
   const settingMap = await readEndpointSettings();
+  const visibleEndpoints = new Set(loadedEndpoints
+    .filter((endpoint) => !settingMap.get(endpoint.path)?.hidden && !settingMap.get(endpoint.path)?.deleted));
   return loadedEndpoints
-    .filter((endpoint) => !settingMap.get(endpoint.path)?.hidden && !settingMap.get(endpoint.path)?.deleted)
+    .filter((endpoint) => visibleEndpoints.has(endpoint)
+      && cloneGroups.get(readCloneKey(endpoint)).find((cloneEndpoint) => visibleEndpoints.has(cloneEndpoint)) === endpoint)
     .map((endpoint) => describeEndpoint(endpoint, settingMap.get(endpoint.path)));
 }
 
