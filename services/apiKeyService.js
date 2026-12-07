@@ -1,6 +1,8 @@
 'use strict';
-// API key pribadi tiap user (dipakai untuk endpoint Premium). Yang disimpan hanya hash SHA-256,
-// sama dengan versi lama, jadi API key lama tetap berlaku. Isi key hanya terlihat saat dibuat.
+// API key pribadi tiap user (buat endpoint Premium).
+// Pencocokan pakai hash SHA-256 (key lama tetap jalan). Isi key juga disimpan terenkripsi
+// AES-256-GCM pakai AUTH_SECRET, biar bisa ditampilkan lagi di Home dan Docs.
+// Key lama yang belum punya versi terenkripsi tetap berlaku, tapi isinya nggak bisa ditampilkan.
 const crypto = require('crypto');
 const { query } = require('../lib/db');
 
@@ -10,22 +12,47 @@ function hashKey(plainKey) {
   return crypto.createHash('sha256').update(String(plainKey)).digest('hex');
 }
 
+function makeEncryptionKey() {
+  return crypto.createHash('sha256').update('api-key:' + (process.env.AUTH_SECRET || '')).digest();
+}
+
+function encryptKey(plainKey) {
+  const initialVector = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', makeEncryptionKey(), initialVector);
+  const encryptedData = Buffer.concat([cipher.update(plainKey, 'utf8'), cipher.final()]);
+  return [initialVector, cipher.getAuthTag(), encryptedData].map((part) => part.toString('base64url')).join('.');
+}
+
+function decryptKey(encryptedText) {
+  if (!encryptedText) return null;
+  try {
+    const [initialVector, authTag, encryptedData] = encryptedText.split('.').map((part) => Buffer.from(part, 'base64url'));
+    const decipher = crypto.createDecipheriv('aes-256-gcm', makeEncryptionKey(), initialVector);
+    decipher.setAuthTag(authTag);
+    return Buffer.concat([decipher.update(encryptedData), decipher.final()]).toString('utf8');
+  } catch {
+    return null; // AUTH_SECRET diganti: key lama nggak bisa dibuka lagi, user tinggal bikin ulang
+  }
+}
+
+// Key aktif milik user. plainKey = null kalau key-nya dibuat sebelum migrasi 028.
 async function readActiveKey(userId) {
   const [keyRow] = await query(
-    `SELECT id, key_prefix, created_at, last_used_at FROM api_keys
+    `SELECT id, key_prefix, key_encrypted, created_at, last_used_at FROM api_keys
       WHERE user_id = $1 AND status = 'active' ORDER BY created_at DESC LIMIT 1`,
     [userId]
   );
-  return keyRow || null;
+  if (!keyRow) return null;
+  return { prefix: keyRow.key_prefix, plainKey: decryptKey(keyRow.key_encrypted), createdAt: keyRow.created_at, lastUsedAt: keyRow.last_used_at };
 }
 
-// Mencabut key lama milik user lalu membuat key baru. Hasil: isi key (tampilkan sekali saja).
+// Cabut key lama, bikin yang baru. Hasil: isi key.
 async function makeNewKey(userId) {
   const plainKey = KEY_PREFIX + crypto.randomBytes(24).toString('base64url');
   await query(`UPDATE api_keys SET status = 'revoked', revoked_at = NOW() WHERE user_id = $1 AND status = 'active'`, [userId]);
   await query(
-    'INSERT INTO api_keys (user_id, name, key_hash, key_prefix) VALUES ($1, $2, $3, $4)',
-    [userId, 'Utama', hashKey(plainKey), plainKey.slice(0, KEY_PREFIX.length + 4)]
+    'INSERT INTO api_keys (user_id, name, key_hash, key_prefix, key_encrypted) VALUES ($1, $2, $3, $4, $5)',
+    [userId, 'Utama', hashKey(plainKey), plainKey.slice(0, KEY_PREFIX.length + 4), encryptKey(plainKey)]
   );
   return plainKey;
 }

@@ -119,7 +119,8 @@ router.get('/account/api-key', apiNeedsLogin, async (request, response, next) =>
     const activeKey = await apiKeyService.readActiveKey(request.account.id);
     response.json({
       success: true,
-      apiKey: activeKey ? { prefix: activeKey.key_prefix, createdAt: activeKey.created_at, lastUsedAt: activeKey.last_used_at } : null
+      premium: await premiumService.readUserPremium(request.account.id),
+      apiKey: activeKey ? { prefix: activeKey.prefix, plainKey: activeKey.plainKey, createdAt: activeKey.createdAt, lastUsedAt: activeKey.lastUsedAt } : null
     });
   } catch (error) {
     next(error);

@@ -35,19 +35,29 @@
       : premium.isPremium ? `Aktif sampai ${YannApi.formatTime(premium.expiresAt)}.` : 'Mau buka endpoint Premium? Ambil paketnya di sini.';
   }
 
-  // API key: isi lengkap hanya terlihat sekali saat dibuat.
-  let newApiKey = '';
+  // API key: ditampilkan lengkap, tinggal salin.
+  let shownApiKey = '';
   const apiKeyBox = document.querySelector('[data-part="api-key-box"]');
   const newKeyButton = document.querySelector('[data-action="new-key"]');
   const copyKeyButton = document.querySelector('[data-action="copy-key"]');
 
+  function renderApiKey(apiKey) {
+    shownApiKey = apiKey && apiKey.plainKey ? apiKey.plainKey : '';
+    if (!apiKey) {
+      apiKeyBox.innerHTML = '<span class="muted">Belum punya API key.</span>';
+    } else {
+      apiKeyBox.innerHTML = `
+        <div class="key-text">${YannApi.escapeText(shownApiKey || apiKey.prefix + '••••••••')}</div>
+        <div class="muted small-text">Dibuat ${YannApi.formatTime(apiKey.createdAt)} · dipakai ${apiKey.lastUsedAt ? YannApi.timeAgo(apiKey.lastUsedAt) : 'belum pernah'}</div>
+        ${shownApiKey ? '' : '<div class="small-text message error">Key ini versi lama, isinya nggak bisa ditampilin. Klik Buat ulang sekali aja.</div>'}`;
+    }
+    copyKeyButton.hidden = !shownApiKey;
+    newKeyButton.textContent = apiKey ? 'Buat ulang' : 'Buat API key';
+  }
+
   async function loadApiKey() {
     const keyResult = await YannApi.request('/account/api-key');
-    const apiKey = keyResult.ok ? keyResult.data.apiKey : null;
-    apiKeyBox.innerHTML = apiKey
-      ? `<div class="key-text">${YannApi.escapeText(apiKey.prefix)}••••••••</div><div class="muted small-text">Dibuat ${YannApi.formatTime(apiKey.createdAt)} · dipakai ${apiKey.lastUsedAt ? YannApi.timeAgo(apiKey.lastUsedAt) : 'belum pernah'}</div>`
-      : '<span class="muted">Belum punya API key.</span>';
-    newKeyButton.textContent = apiKey ? 'Buat ulang' : 'Buat API key';
+    renderApiKey(keyResult.ok ? keyResult.data.apiKey : null);
   }
 
   newKeyButton.addEventListener('click', async () => {
@@ -56,15 +66,13 @@
     const keyResult = await YannApi.request('/account/api-key', { method: 'POST' });
     newKeyButton.disabled = false;
     if (!keyResult.ok) return YannApi.showToast(keyResult.data.message || 'API key-nya gagal dibuat. Coba lagi ya.');
-    newApiKey = keyResult.data.apiKey;
-    apiKeyBox.innerHTML = `<div class="key-text">${YannApi.escapeText(newApiKey)}</div><div class="small-text message success">Simpan sekarang ya. Key lengkapnya cuma muncul sekali.</div>`;
-    copyKeyButton.hidden = false;
-    newKeyButton.textContent = 'Buat ulang';
+    YannApi.showToast('API key baru udah jadi');
+    loadApiKey();
   });
 
   copyKeyButton.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(newApiKey);
+      await navigator.clipboard.writeText(shownApiKey);
       YannApi.showToast('API key udah disalin');
     } catch {
       YannApi.showToast('Gagal nyalin');

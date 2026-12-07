@@ -22,7 +22,7 @@ migrations/              SQL Neon
 
 ## Deploy (GitHub → Vercel)
 
-1. Jalankan di Neon SQL Editor, berurutan: `migrations/026_rebuild.sql` (kolom info user, kosongkan endpoint lama) lalu `migrations/027_premium.sql` (paket, pesanan, bukti bayar, cara bayar).
+1. Jalankan di Neon SQL Editor, berurutan: `migrations/026_rebuild.sql` (kolom info user, kosongkan endpoint lama) lalu `migrations/027_premium.sql` (paket, pesanan, bukti bayar, cara bayar), lalu `migrations/028_freedom_apikey.sql` (rank DEWA jadi FREEDOM, API key bisa ditampilkan lagi).
 2. Push ke `main`, Vercel deploy otomatis.
 3. Isi Environment Variables sesuai `.env.example`.
 4. Domain `apiz2z.web.id`: Vercel → Project → Settings → Domains → Add, lalu ikuti DNS yang diminta.
@@ -37,7 +37,9 @@ Cara bayar yang muncul ke pembeli cuma yang sudah diisi. Di web tidak ada tulisa
 2. QRIS manual, GoPay, DANA: Dev Panel → Premium → Cara bayar (isi nomor/nama, upload gambar QRIS).
 3. Dev Panel → Premium → tambah paket (nama, harga, durasi).
 4. Pembayaran manual: pembeli upload bukti, lalu kamu klik Terima / Tolak di Dev Panel → Premium → Perlu dicek.
-5. Endpoint khusus Premium: tambahkan `premium: true` di file plugin. User memanggilnya dengan `?apikey=KEY` (dibuat di Home).
+5. Endpoint khusus Premium: tambahkan `premium: true` di file plugin. Di Docs, endpoint ini dikunci buat yang belum Premium; buat yang Premium, contoh URL-nya udah otomatis ada `apikey`.
+
+Rank: FREE, PREMIUM, SULTAN, SEPUH, FREEDOM, OWNER. Selain FREE, semua rank dihitung Premium selama masa aktifnya.
 
 QRIS otomatis tetap terdeteksi walau webhook belum diatur: halaman Premium mengecek statusnya tiap 5 detik.
 

@@ -252,6 +252,8 @@ details.endpoint[open] { box-shadow: 6px 6px 0 var(--ink); }
 .package-form { margin-bottom: 16px; }
 .key-text { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
 [data-part="order"] { scroll-margin-top: 80px; }
+.locked { display: grid; justify-items: start; gap: 8px; padding: 12px; background: var(--surface-soft); border: var(--border); }
+.example-url { margin-top: 10px; overflow-wrap: anywhere; white-space: normal; }
 .package-card.chosen { background: var(--accent); }
 .method-picker { margin-top: 16px; }
 .method-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 8px; }

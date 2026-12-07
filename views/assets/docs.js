@@ -1,19 +1,32 @@
 'use strict';
-// Halaman Docs: daftar endpoint per kategori, cari, dan coba langsung dari browser.
+// Halaman Docs: daftar endpoint, cari, dan coba langsung.
+// Endpoint Premium dikunci buat yang belum Premium. Buat yang Premium, apikey-nya
+// otomatis masuk ke contoh URL (tombol Coba cukup pakai sesi login).
 (async function () {
   const searchInput = document.querySelector('[data-part="search"]');
   const categoryContainer = document.querySelector('[data-part="categories"]');
   const endpointList = document.querySelector('[data-part="endpoint-list"]');
   let allEndpoints = [];
   let chosenCategory = 'Semua';
-
-  YannApi.setupTopbar().then((account) => { if (account) YannApi.startPresence(); });
+  let isLoggedIn = false;
+  let isPremium = false;
+  let userApiKey = '';
 
   function renderCategories() {
     const categoryNames = ['Semua', ...new Set(allEndpoints.map((endpoint) => endpoint.category))];
     categoryContainer.innerHTML = categoryNames.map((categoryName) =>
       `<button type="button" class="${categoryName === chosenCategory ? 'active' : ''}" data-category="${YannApi.escapeText(categoryName)}">${YannApi.escapeText(categoryName)}</button>`
     ).join('');
+  }
+
+  function isLocked(endpoint) {
+    return endpoint.premium && !isPremium;
+  }
+
+  function lockedHtml() {
+    return isLoggedIn
+      ? '<div class="locked"><p class="small-text">Endpoint ini khusus Premium.</p><a class="button small" href="/premium">Buka Premium</a></div>'
+      : '<div class="locked"><p class="small-text">Endpoint ini khusus Premium. Masuk dulu ya.</p><a class="button small" href="/?next=/docs">Masuk</a></div>';
   }
 
   function makeEndpointCard(endpoint, endpointIndex) {
@@ -26,13 +39,14 @@
         <summary class="list-item">
           <span class="method ${endpoint.method === 'POST' ? 'post' : ''}">${endpoint.method}</span>
           <span class="list-main"><span class="list-title">${YannApi.escapeText(endpoint.name)}</span><br><span class="endpoint-path">${YannApi.escapeText(endpoint.path)}</span></span>
-          <span class="badge ${endpoint.premium ? 'accent' : ''}">${endpoint.premium ? 'Premium' : YannApi.escapeText(endpoint.category)}</span>
+          <span class="badge ${endpoint.premium ? 'accent' : ''}">${endpoint.premium ? (isLocked(endpoint) ? '🔒 Premium' : 'Premium') : YannApi.escapeText(endpoint.category)}</span>
         </summary>
         <p class="muted small-text">${YannApi.escapeText(endpoint.description)}</p>
-        ${endpoint.premium ? '<p class="small-text">Khusus Premium: tambahkan <code>apikey=KEY</code>. Dari browser cukup login dengan akun Premium.</p>' : ''}
-        <form data-form="try">${parameterFields || '<p class="muted small-text">Tanpa parameter.</p>'}
-          <div class="row"><button class="button small" type="submit">Coba</button><button class="button small secondary" type="button" data-action="copy-link">Salin link</button></div>
+        ${isLocked(endpoint) ? lockedHtml() : `
+        <form data-form="try">${parameterFields || '<p class="muted small-text">Nggak ada parameter.</p>'}
+          <div class="row"><button class="button small" type="submit">Coba</button><button class="button small secondary" type="button" data-action="copy-link">Salin URL</button></div>
         </form>
+        <div class="code example-url" data-part="example-url">${YannApi.escapeText(makeExampleUrl(endpoint, null))}</div>`}
         <pre class="code" data-part="result" hidden></pre>
       </details>`;
   }
@@ -54,12 +68,22 @@
 
   function makeRequestUrl(endpoint, formElement) {
     const requestUrl = new URL(endpoint.path, location.origin);
-    if (endpoint.method === 'GET') {
+    if (endpoint.method === 'GET' && formElement) {
       for (const inputElement of formElement.querySelectorAll('input')) {
         if (inputElement.value.trim()) requestUrl.searchParams.set(inputElement.name, inputElement.value.trim());
       }
     }
     return requestUrl.toString();
+  }
+
+  // URL buat dipakai di luar browser: endpoint Premium otomatis ditempel apikey milik user.
+  function makeExampleUrl(endpoint, formElement) {
+    const exampleUrl = new URL(makeRequestUrl(endpoint, formElement));
+    if (endpoint.method === 'GET' && !formElement) {
+      for (const parameter of endpoint.parameters) if (parameter.example) exampleUrl.searchParams.set(parameter.name, parameter.example);
+    }
+    if (endpoint.premium) exampleUrl.searchParams.set('apikey', userApiKey || 'BIKIN_DULU_DI_HOME');
+    return decodeURIComponent(exampleUrl.toString());
   }
 
   endpointList.addEventListener('submit', async (submitEvent) => {
@@ -70,7 +94,7 @@
     const formValues = {};
     for (const inputElement of submitEvent.target.querySelectorAll('input')) if (inputElement.value.trim()) formValues[inputElement.name] = inputElement.value.trim();
     resultElement.hidden = false;
-    resultElement.textContent = 'Memuat…';
+    resultElement.textContent = 'Bentar…';
     const result = endpoint.method === 'POST'
       ? await YannApi.request(endpoint.path, { method: 'POST', body: formValues })
       : await YannApi.request(makeRequestUrl(endpoint, submitEvent.target));
@@ -83,8 +107,8 @@
     const cardElement = copyButton.closest('[data-index]');
     const endpoint = allEndpoints[Number(cardElement.dataset.index)];
     try {
-      await navigator.clipboard.writeText(makeRequestUrl(endpoint, cardElement.querySelector('form')));
-      YannApi.showToast('Link-nya udah disalin');
+      await navigator.clipboard.writeText(makeExampleUrl(endpoint, cardElement.querySelector('form')));
+      YannApi.showToast('URL-nya udah disalin');
     } catch {
       YannApi.showToast('Gagal nyalin');
     }
@@ -98,6 +122,23 @@
     renderEndpoints();
   });
   searchInput.addEventListener('input', renderEndpoints);
+  // Contoh URL ikut berubah waktu parameter diketik.
+  endpointList.addEventListener('input', (inputEvent) => {
+    const cardElement = inputEvent.target.closest('[data-index]');
+    const exampleElement = cardElement && cardElement.querySelector('[data-part="example-url"]');
+    if (exampleElement) exampleElement.textContent = makeExampleUrl(allEndpoints[Number(cardElement.dataset.index)], cardElement.querySelector('form'));
+  });
+
+  const account = await YannApi.setupTopbar();
+  if (account) {
+    isLoggedIn = true;
+    YannApi.startPresence();
+    const keyResult = await YannApi.request('/account/api-key');
+    if (keyResult.ok) {
+      isPremium = keyResult.data.premium.isPremium;
+      userApiKey = keyResult.data.apiKey && keyResult.data.apiKey.plainKey ? keyResult.data.apiKey.plainKey : '';
+    }
+  }
 
   const endpointResult = await YannApi.request('/api/endpoints');
   allEndpoints = endpointResult.ok ? endpointResult.data.endpoints : [];
