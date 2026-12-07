@@ -216,10 +216,11 @@ const assetVersion = (() => {
   }
   return hash.digest('hex').slice(0, 10);
 })();
-// ---------- Verifikasi keamanan tiap buka web (Cloudflare Turnstile) ----------
-// Halaman web ditahan sampai lolos Turnstile. Abis lolos, server ngasih tiket yang cuma berlaku 30 detik,
-// ditandatangani pakai AUTH_SECRET biar nggak bisa dipalsuin. Tiketnya kepakai sekali buat buka halaman.
-const VERIFY_PASS_SECONDS = 30;
+// ---------- Verifikasi keamanan pas buka web (Cloudflare Turnstile) ----------
+// Halaman web ditahan sampai lolos Turnstile, cukup sekali pas buka web (refresh nggak diverifikasi ulang).
+// Abis lolos, server ngasih tiket yang ditandatangani pakai AUTH_SECRET biar nggak bisa dipalsuin.
+// Cookie tiketnya tanpa Max-Age (ilang pas browser ditutup), isinya sendiri hangus paling lama 12 jam.
+const VERIFY_PASS_SECONDS = 12 * 60 * 60;
 function signVerifyPass(expiresAt) {
   return crypto.createHmac('sha256', 'page-verify:' + (process.env.AUTH_SECRET || '')).update(String(expiresAt)).digest('base64url');
 }
@@ -260,7 +261,7 @@ app.post('/auth/verify', async (request, response) => {
   const verifyResult = await turnstileService.verify(request.body && request.body.turnstileToken, (request.ip || '').replace(/^::ffff:/, '') || undefined);
   if (!verifyResult.ok) return response.status(verifyResult.status).json({ success: false, error: verifyResult.error, message: verifyResult.message });
   const expiresAt = Date.now() + VERIFY_PASS_SECONDS * 1000;
-  response.append('Set-Cookie', `yannz_verified=${expiresAt}.${signVerifyPass(expiresAt)}; Max-Age=${VERIFY_PASS_SECONDS}; Path=/; SameSite=Lax; Secure; HttpOnly`);
+  response.append('Set-Cookie', `yannz_verified=${expiresAt}.${signVerifyPass(expiresAt)}; Path=/; SameSite=Lax; Secure; HttpOnly`);
   response.json({ success: true });
 });
 
@@ -276,14 +277,13 @@ function sendPage(response, pageName, statusCode = 200) {
   // Buka web = animasi pembuka diputar: diputar lagi kalau udah lewat 10 detik dari animasi terakhir (cookie hangus sendiri setelah 10 detik).
   // Nilainya "2" supaya cookie lama "1" (yang berlaku sampai browser ditutup) nggak bikin animasi ketahan.
   const isOpening = !['404', 'maintenance'].includes(pageName) && !/(?:^|;\s*)yannz_intro=2/.test(cookieHeader);
-  // Tiap buka web harus lolos verifikasi keamanan dulu (endpoint /api nggak kena)
-  if (isOpening && turnstileService.isEnabled() && !hasVerifyPass(cookieHeader)) {
+  // Pas buka web harus lolos verifikasi keamanan dulu (endpoint /api nggak kena)
+  if (!['404', 'maintenance'].includes(pageName) && turnstileService.isEnabled() && !hasVerifyPass(cookieHeader)) {
     return response.status(200).set('Cache-Control', 'no-store').type('html').send(verifyPageHtml(response.req.hostname));
   }
   if (isOpening) {
     pageHtml = pageHtml.replace('<html lang="id">', '<html lang="id" class="intro">');
     response.append('Set-Cookie', 'yannz_intro=2; Max-Age=10; Path=/; SameSite=Lax; Secure; HttpOnly');
-    response.append('Set-Cookie', 'yannz_verified=; Max-Age=0; Path=/; SameSite=Lax; Secure; HttpOnly');
   }
   response.status(statusCode).set('Cache-Control', 'no-store').type('html').send(pageHtml);
 }
