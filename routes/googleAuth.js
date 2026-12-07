@@ -1,6 +1,6 @@
 'use strict';
-// Login Google (alur redirect OAuth). Cara kerjanya sama dengan versi lama:
-// /auth/google -> halaman Google -> /auth/google/callback -> cookie sesi -> /home.
+// Login Google (OAuth redirect), alurnya sama kayak versi lama:
+// /auth/google -> Google -> /auth/google/callback -> cookie sesi -> /home
 const express = require('express');
 const crypto = require('crypto');
 const { OAuth2Client } = require('google-auth-library');
@@ -46,7 +46,7 @@ function sameText(firstText, secondText) {
   return firstBuffer.length > 0 && firstBuffer.length === secondBuffer.length && crypto.timingSafeEqual(firstBuffer, secondBuffer);
 }
 
-// Tujuan setelah login (?next=): hanya halaman di situs ini.
+// ?next= cuma boleh halaman di situs ini (cegah open redirect)
 function readSafeNextPage(nextPage) {
   return typeof nextPage === 'string' && /^\/[a-z0-9][a-z0-9/_-]{0,60}$/i.test(nextPage) ? nextPage : '';
 }
@@ -79,7 +79,7 @@ router.get('/auth/google/callback', async (request, response) => {
     const googleClient = makeGoogleClient(request);
     const { tokens } = await googleClient.getToken(String(code));
     if (!tokens || !tokens.id_token) throw new Error('Google tidak mengirim id_token.');
-    // Tetap diverifikasi: tanda tangan, audience, issuer dan masa berlaku.
+    // tetap cek signature, audience, issuer, expiry
     const ticket = await googleClient.verifyIdToken({ idToken: tokens.id_token, audience: readGoogleClientId() });
     const googleProfile = ticket.getPayload();
     if (!googleProfile || !googleProfile.sub || !googleProfile.email || googleProfile.email_verified !== true) {

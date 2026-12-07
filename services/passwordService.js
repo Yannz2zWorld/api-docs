@@ -1,6 +1,6 @@
 'use strict';
-// Password hashing with Node's built-in scrypt (OWASP: N=2^17, r=8, p=1).
-// Stored as scrypt$<log2N>$<r>$<p>$<salt b64url>$<hash b64url> so parameters can change later.
+// Hash sandi pakai scrypt bawaan Node (OWASP: N=2^17, r=8, p=1).
+// Format: scrypt$<log2N>$<r>$<p>$<salt>$<hash>, jadi parameternya bisa diganti nanti.
 const crypto = require('crypto');
 
 const LOG_N = 17;
@@ -32,7 +32,7 @@ async function verifyPassword(password, stored) {
   return want.length === key.length && crypto.timingSafeEqual(want, key);
 }
 
-// Same cost as a real check, so "no such account" and "wrong password" take equal time.
+// dummy check biar "akun nggak ada" sama "sandi salah" waktunya sama
 let dummyHash;
 async function verifyAgainstDummy(password) {
   dummyHash = dummyHash || hashPassword(crypto.randomBytes(12).toString('hex'));

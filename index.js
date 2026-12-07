@@ -1,7 +1,7 @@
 'use strict';
-// Yannz API — server utama (Express, jalan di Vercel).
-// Halaman: / (login), /home, /docs, /panel (Dev Panel, khusus developer).
-// Endpoint API dimuat dari folder plugin/ (lihat plugin/README.md).
+// Server utama Yannz API (Express di Vercel).
+// Halaman: / login, /home, /docs, /premium, /panel (khusus owner).
+// Endpoint diambil dari folder plugin/, formatnya ada di plugin/README.md.
 require('dotenv').config({ quiet: true });
 const express = require('express');
 const fs = require('fs');
@@ -20,7 +20,7 @@ const PORT = process.env.PORT || 3000;
 const VIEWS_FOLDER = path.join(__dirname, 'views');
 
 {
-  // Hanya nama variabel yang dicatat, nilainya tidak pernah.
+  // cuma nama env-nya yang di-log, isinya jangan
   const missingSettings = [...missingAuthConfig(), ...(process.env.DATABASE_URL ? [] : ['DATABASE_URL'])];
   if (missingSettings.length) console.error('Environment belum lengkap:', missingSettings.join(', '));
 }
@@ -52,7 +52,7 @@ app.use((request, response, next) => {
   next();
 });
 
-// Webhook pembayaran dipasang sebelum parser JSON karena butuh body mentah.
+// webhook harus sebelum express.json, butuh body mentah buat cek signature
 const premiumRoutes = require('./routes/premium');
 app.use(premiumRoutes.webhookRouter);
 
@@ -79,7 +79,7 @@ app.use(['/auth/login', '/auth/register', '/auth/email', '/auth/password', '/aut
   message: { success: false, error: 'AUTH_RATE_LIMIT', message: 'Kebanyakan percobaan login. Coba lagi nanti ya.' }
 }));
 
-// ---------- Tolak POST dari situs lain (CSRF) untuk akun dan Dev Panel ----------
+// ---------- CSRF: POST akun & panel harus dari situs sendiri ----------
 app.use(['/auth', '/account', '/panel'], (request, response, next) => {
   if (request.method === 'GET') return next();
   const requestOrigin = request.get('origin');
@@ -95,7 +95,7 @@ app.use('/assets', express.static(path.join(VIEWS_FOLDER, 'assets'), { maxAge: '
 app.get('/favicon.ico', (request, response) => response.sendFile(path.join(VIEWS_FOLDER, 'assets', 'favicon.ico')));
 app.get('/apple-touch-icon.png', (request, response) => response.sendFile(path.join(VIEWS_FOLDER, 'assets', 'apple-touch-icon.png')));
 
-// Versi aset (hash isi file) ditempel ke link css/js supaya browser tidak memakai file lama setelah update.
+// ?v=hash di link css/js biar browser nggak nyangkut di file lama abis update
 const assetVersion = (() => {
   const hash = require('crypto').createHash('sha256');
   const assetFolder = path.join(VIEWS_FOLDER, 'assets');
@@ -112,7 +112,7 @@ function sendPage(response, pageName, statusCode = 200) {
     pageCache.set(pageName, pageHtml);
   }
   let pageHtml = pageCache.get(pageName);
-  // Animasi pembuka cuma sekali per sesi browser (cookie tanpa masa berlaku = hilang saat browser ditutup).
+  // animasi pembuka sekali per sesi (cookie tanpa Max-Age, ilang pas browser ditutup)
   if (!['404', 'maintenance'].includes(pageName) && !/(?:^|;\s*)yannz_intro=1/.test(response.req.headers.cookie || '')) {
     pageHtml = pageHtml.replace('<html lang="id">', '<html lang="id" class="intro">');
     response.append('Set-Cookie', 'yannz_intro=1; Path=/; SameSite=Lax; Secure; HttpOnly');
@@ -133,19 +133,19 @@ app.get('/health/database', async (request, response) => {
   }
 });
 
-// ---------- Maintenance: semua ditutup kecuali developer ----------
+// ---------- Maintenance: semua ditutup kecuali owner ----------
 const OPEN_DURING_MAINTENANCE = new Set(['/', '/webhooks/payment', '/auth/config', '/auth/logout', '/auth/google', '/auth/google/callback', '/account/announcement', '/account/visitor', '/health', '/health/database']);
 app.use(async (request, response, next) => {
   if (request.path.startsWith('/assets/') || OPEN_DURING_MAINTENANCE.has(request.path)) return next();
   let maintenanceState;
   try { maintenanceState = await maintenanceService.state(); } catch { return next(); }
   if (!maintenanceState.enabled) return next();
-  // Login email: hanya email developer yang boleh lewat.
+  // login email pas maintenance: cuma email owner yang lolos
   if (request.method === 'POST' && request.path === '/auth/login' && userService.isOwnerEmail(request.body && request.body.email)) return next();
   try {
     const account = await loadAccount(request, response);
     if (account && account.isOwner) return next();
-  } catch { /* database bermasalah: tetap tampilkan maintenance */ }
+  } catch { /* db error: tetap anggap maintenance */ }
   const wantsJson = request.path.startsWith('/api/') || request.path.startsWith('/auth/') || request.path.startsWith('/account/') || request.path.startsWith('/panel/api/');
   if (wantsJson) return response.status(503).json({ status: false, success: false, error: 'MAINTENANCE', message: maintenanceState.message });
   sendPage(response, 'maintenance', 503);
@@ -158,7 +158,7 @@ app.use(require('./routes/auth')());
 app.use(require('./routes/panel'));
 app.use(premiumRoutes.router);
 
-// ---------- Endpoint API dari plugin/ ----------
+// ---------- Endpoint dari plugin/ ----------
 endpointService.loadEndpoints(app);
 app.get('/api/endpoints', (request, response) => {
   response.set('Cache-Control', 'no-store');
@@ -196,7 +196,7 @@ app.get('/panel', pageNeedsLogin, (request, response) => {
   if (!request.account.isOwner) return sendPage(response, '404', 404);
   sendPage(response, 'panel');
 });
-// Alamat lama tetap jalan.
+// alamat versi lama dialihin
 app.get(['/api', '/owner', '/developer', '/owner-login', '/developer-login'], (request, response) => {
   response.redirect(request.path === '/api' ? '/docs' : request.path.endsWith('login') ? '/' : '/panel');
 });

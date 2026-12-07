@@ -1,10 +1,9 @@
 'use strict';
-// Transactional email (verification and password-reset codes) sent as "YannApi".
-// Providers, chosen by environment (values are never logged):
-//   RESEND_API_KEY                         -> Resend HTTP API
-//   SMTP_HOST [+ SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SECURE] -> SMTP (e.g. Gmail with an App Password)
-// EMAIL_FROM is the sender address (for Gmail SMTP: the Gmail address itself).
-// Nothing is faked: without a provider, isConfigured() is false and callers must say so.
+// Kirim email (kode verifikasi & reset sandi) atas nama "YannApi".
+// Provider dipilih dari env (isinya nggak pernah di-log):
+//   RESEND_API_KEY -> Resend
+//   SMTP_HOST (+ SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SECURE) -> SMTP, misal Gmail + App Password
+// EMAIL_FROM = alamat pengirim. Kalau provider kosong, isConfigured() false.
 const SENDER_NAME = 'YannApi';
 
 function provider() {
@@ -72,7 +71,7 @@ async function sendViaSmtp(message) {
       auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
       connectionTimeout: 10000,
       greetingTimeout: 10000,
-      socketTimeout: 120000   // backups attach several MB
+      socketTimeout: 120000   // lampiran backup bisa beberapa MB
     });
   }
   await transporter.sendMail(message);
@@ -87,14 +86,13 @@ async function sendCode({ to, name, code, purpose, minutes }) {
     if (kind === 'resend') await sendViaResend({ from, to: [to], subject, text, html });
     else await sendViaSmtp({ from, to, subject, text, html });
   } catch (err) {
-    // Provider status/code only: never the recipient, the code, or credentials.
+    // log status provider aja, jangan penerima, kode, atau kredensial
     console.error('Email send failed:', { provider: kind, code: err?.code || null, status: err?.status || err?.responseCode || null });
     throw Object.assign(new Error('Email gagal dikirim.'), { code: 'EMAIL_SEND_FAILED' });
   }
 }
 
-// Any other email from the site (e.g. backups for the developer), with optional attachments:
-// [{ filename, content: Buffer, contentType }].
+// email lain (misal backup ke owner). attachments: [{ filename, content, contentType }]
 async function sendMail({ to, subject, text, html, attachments = [] }) {
   const kind = provider();
   if (!kind) throw Object.assign(new Error('Email belum diatur.'), { code: 'EMAIL_NOT_CONFIGURED' });
@@ -112,7 +110,7 @@ async function sendMail({ to, subject, text, html, attachments = [] }) {
   }
 }
 
-// Short, readable reason for the developer (never the address, the content or credentials).
+// alasan gagal singkat buat owner (tanpa alamat, isi, atau kredensial)
 function reasonOf(err, status) {
   const text = String(err?.response || err?.message || '');
   if (/5\.7\.0|security issue|blocked/i.test(text)) return 'Gmail nolak lampirannya (dianggap berbahaya).';

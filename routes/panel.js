@@ -1,5 +1,5 @@
 'use strict';
-// API Dev Panel (khusus OWNER_EMAIL): ringkasan, pengguna, endpoint, pengaturan.
+// API Dev Panel (khusus OWNER_EMAIL): ringkasan, user, endpoint, setelan.
 const express = require('express');
 const { query } = require('../lib/db');
 const userService = require('../services/userService');
@@ -92,7 +92,7 @@ router.get('/panel/api/users', async (request, response, next) => {
   }
 });
 
-// Blokir / buka blokir. User yang diblokir langsung ter-logout di semua perangkat.
+// blokir / buka blokir. Yang diblokir langsung ke-logout di semua device.
 router.post('/panel/api/users/:userId/status', async (request, response, next) => {
   try {
     const userId = request.params.userId;

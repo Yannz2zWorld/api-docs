@@ -9,7 +9,7 @@
   const nextPage = new URLSearchParams(location.search).get('next') || '';
 
   const MODE_SETTINGS = {
-    login: { buttonText: 'Masuk', subtitle: 'Masuk untuk lanjut', showTabs: true },
+    login: { buttonText: 'Masuk', subtitle: 'Masuk dulu buat lanjut', showTabs: true },
     register: { buttonText: 'Buat akun', subtitle: 'Buat akun baru', showTabs: true },
     verify: { buttonText: 'Verifikasi', subtitle: 'Verifikasi email', showTabs: false },
     forgot: { buttonText: 'Kirim kode', subtitle: 'Lupa sandi', showTabs: false },

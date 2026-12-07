@@ -1,5 +1,5 @@
 'use strict';
-// Upload hasil endpoint (misal file dari downloader) ke CDN YANN, lalu kembalikan link-nya.
+// Upload hasil endpoint (misal file downloader) ke CDN YANN, balikin link-nya.
 // Pengaturan: CDN_URL (default https://cdn.yann-ajah.web.id) dan CDN_BOT_API_KEY (= BOT_API_KEY di .env CDN).
 const DEFAULT_CDN_URL = 'https://cdn.yann-ajah.web.id';
 
@@ -11,7 +11,7 @@ function isConfigured() {
   return Boolean(process.env.CDN_BOT_API_KEY);
 }
 
-// fileBuffer: Buffer isi file. Hasil: { url, name, type, size, expire }.
+// hasil: { url, name, type, size, expire }
 async function uploadBuffer(fileBuffer, fileName, mimeType = 'application/octet-stream') {
   if (!isConfigured()) throw Object.assign(new Error('CDN_BOT_API_KEY belum diatur.'), { code: 'CDN_NOT_CONFIGURED' });
   const formData = new FormData();
@@ -29,7 +29,7 @@ async function uploadBuffer(fileBuffer, fileName, mimeType = 'application/octet-
   return { url: cdnResult.url, name: cdnResult.name, type: cdnResult.type, size: cdnResult.size, expire: cdnResult.expire };
 }
 
-// Ambil file dari link lalu upload ke CDN (untuk downloader).
+// download dari link terus upload ke CDN (buat downloader)
 async function uploadFromLink(fileLink, fileName) {
   const sourceResponse = await fetch(fileLink, { signal: AbortSignal.timeout(60000) });
   if (!sourceResponse.ok) throw Object.assign(new Error('File sumber gagal diambil.'), { code: `SOURCE_HTTP_${sourceResponse.status}` });

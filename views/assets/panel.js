@@ -119,12 +119,12 @@
     const userResult = await YannApi.request('/panel/api/users?search=' + encodeURIComponent(searchText));
     const userList = findPart('user-list');
     if (!userResult.ok) {
-      userList.innerHTML = `<div class="card section empty">${YannApi.escapeText(userResult.data.message || 'Gagal memuat pengguna.')}</div>`;
+      userList.innerHTML = `<div class="card section empty">${YannApi.escapeText(userResult.data.message || 'Gagal ngambil data user.')}</div>`;
       return;
     }
     const users = userResult.data.users;
     findPart('user-count').textContent = `${users.length} ditampilkan`;
-    userList.innerHTML = users.length ? users.map(makeUserCard).join('') : '<div class="card section empty">Tidak ada pengguna.</div>';
+    userList.innerHTML = users.length ? users.map(makeUserCard).join('') : '<div class="card section empty">Belum ada user.</div>';
   }
 
   findPart('user-search').addEventListener('input', () => {
@@ -136,7 +136,7 @@
     const statusButton = clickEvent.target.closest('[data-user-id]');
     if (!statusButton) return;
     const newStatus = statusButton.dataset.newStatus;
-    if (newStatus === 'banned' && !confirm('Blokir user ini? Dia bakal langsung ke-logout.')) return;
+    if (newStatus === 'banned' && !(await YannApi.askConfirm('Dia bakal langsung ke-logout di semua perangkat.', { title: 'Blokir user ini?', confirmText: 'Blokir', danger: true }))) return;
     statusButton.disabled = true;
     const statusResult = await YannApi.request(`/panel/api/users/${statusButton.dataset.userId}/status`, { method: 'POST', body: { status: newStatus } });
     YannApi.showToast(statusResult.ok ? (newStatus === 'banned' ? 'User diblokir' : 'Blokir dibuka') : (statusResult.data.message || 'Gagal'));
@@ -240,7 +240,7 @@
     if (!reviewButton) return;
     const reviewItem = reviewButton.closest('[data-review-order]');
     const reviewAction = reviewButton.dataset.reviewAction;
-    if (reviewAction === 'approve' && !confirm('Yakin pembayarannya udah masuk?')) return;
+    if (reviewAction === 'approve' && !(await YannApi.askConfirm('Cek dulu mutasi GoPay/DANA/QRIS kamu. Kalau diterima, Premium-nya langsung aktif.', { title: 'Pembayarannya udah masuk?', confirmText: 'Terima' }))) return;
     reviewButton.disabled = true;
     const reviewResult = await YannApi.request(`/panel/api/premium/orders/${encodeURIComponent(reviewItem.dataset.reviewOrder)}/${reviewAction}`, {
       method: 'POST',
@@ -278,7 +278,7 @@
   });
 
   document.querySelector('[data-action="delete-qris-manual"]').addEventListener('click', async () => {
-    if (!confirm('Hapus gambar QRIS manual? Pembeli nggak bisa pilih QRIS manual lagi.')) return;
+    if (!(await YannApi.askConfirm('Pembeli nggak bisa pilih QRIS manual lagi sampai kamu upload gambar baru.', { title: 'Hapus QRIS manual?', confirmText: 'Hapus', danger: true }))) return;
     const deleteResult = await YannApi.request('/panel/api/premium/qris-manual', { method: 'DELETE' });
     if (!deleteResult.ok) return YannApi.showToast(deleteResult.data.message || 'Gagal ngehapus.');
     loadPremium();

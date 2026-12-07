@@ -1,48 +1,58 @@
 # Yannz API
 
-Web API sederhana dengan tampilan grid + brutalism minimalis. Jalan di Vercel, database Neon.
+Web API buat bot & project. Express di Vercel, database Neon, tampilan grid + brutalism.
 
-- `/` login (email + sandi, atau Google)
-- `/home` profil, pengumuman, kartu IP / lokasi / baterai / koneksi
-- `/docs` daftar endpoint, bisa dicoba langsung
-- `/premium` beli paket Premium: QRIS otomatis, QRIS manual, GoPay, DANA
-- `/panel` Dev Panel (khusus `OWNER_EMAIL`): ringkasan, pengguna (IP, lokasi, baterai, blokir), Premium (paket, tagihan, pemasukan), endpoint, maintenance + pengumuman
+| Halaman | Isi |
+|---|---|
+| `/` | login (email + sandi / Google) |
+| `/home` | profil, pengumuman, IP / lokasi / baterai / koneksi, API key |
+| `/docs` | daftar endpoint, bisa langsung dicoba |
+| `/premium` | beli Premium: QRIS otomatis, QRIS manual, GoPay, DANA |
+| `/panel` | Dev Panel, cuma buat `OWNER_EMAIL` |
 
 ## Struktur
 
 ```
-index.js                 server utama
-routes/                  auth.js (email), googleAuth.js, account.js, panel.js, premium.js
-services/                user, sandi, kode email, maintenance, endpoint, upload CDN, meldapay, premium, API key
-lib/                     db.js, session.js, visitor.js
-plugin/                  endpoint (satu file = satu endpoint, lihat plugin/README.md)
-views/                   halaman + assets (style.css, common.js, ...)
-migrations/              SQL Neon
+index.js       server utama
+routes/        auth (email), googleAuth, account, panel, premium
+services/      user, sandi, kode email, maintenance, endpoint, CDN, gateway QRIS, premium, API key
+lib/           db, session, visitor, imageData
+plugin/        endpoint, 1 file = 1 endpoint (lihat plugin/README.md)
+views/         halaman + assets
+migrations/    SQL buat Neon
 ```
 
-## Deploy (GitHub → Vercel)
+## Deploy
 
-1. Jalankan di Neon SQL Editor, berurutan: `migrations/026_rebuild.sql` (kolom info user, kosongkan endpoint lama) lalu `migrations/027_premium.sql` (paket, pesanan, bukti bayar, cara bayar), lalu `migrations/028_freedom_apikey.sql` (rank DEWA jadi FREEDOM, API key bisa ditampilkan lagi).
-2. Push ke `main`, Vercel deploy otomatis.
-3. Isi Environment Variables sesuai `.env.example`.
-4. Domain `apiz2z.web.id`: Vercel → Project → Settings → Domains → Add, lalu ikuti DNS yang diminta.
-5. Google Cloud Console → OAuth Client: tambah `https://apiz2z.web.id` (JavaScript origin) dan `https://apiz2z.web.id/auth/google/callback` (Redirect URI).
-
-## Premium
-
-Cara bayar yang muncul ke pembeli cuma yang sudah diisi. Di web tidak ada tulisan nama gateway; namanya "QRIS otomatis".
-
-1. QRIS otomatis (gateway Meldapay): Vercel → Environment Variables `MELDAPAY_API_KEY` dan `MELDAPAY_WEBHOOK_SECRET`. Tes dulu pakai key sandbox `SBX_...`.
-   Callback URL di dashboard Meldapay: `https://apiz2z.web.id/webhooks/payment`
-2. QRIS manual, GoPay, DANA: Dev Panel → Premium → Cara bayar (isi nomor/nama, upload gambar QRIS).
-3. Dev Panel → Premium → tambah paket (nama, harga, durasi).
-4. Pembayaran manual: pembeli upload bukti, lalu kamu klik Terima / Tolak di Dev Panel → Premium → Perlu dicek.
-5. Endpoint khusus Premium: tambahkan `premium: true` di file plugin. Di Docs, endpoint ini dikunci buat yang belum Premium; buat yang Premium, contoh URL-nya udah otomatis ada `apikey`.
-
-Rank: FREE, PREMIUM, SULTAN, SEPUH, FREEDOM, OWNER. Selain FREE, semua rank dihitung Premium selama masa aktifnya.
-
-QRIS otomatis tetap terdeteksi walau webhook belum diatur: halaman Premium mengecek statusnya tiap 5 detik.
+1. Jalanin di Neon SQL Editor, urut: `026_rebuild.sql` → `027_premium.sql` → `028_freedom_apikey.sql`.
+2. Isi env di Vercel, contohnya di `.env.example`.
+3. Push ke `main`, Vercel deploy sendiri.
+4. Domain `apiz2z.web.id`: Vercel → Settings → Domains.
+5. Google Cloud → OAuth Client: origin `https://apiz2z.web.id`, redirect `https://apiz2z.web.id/auth/google/callback`.
 
 Cek: `https://apiz2z.web.id/health/database` harus `{"database":"connected","schema":"ok"}`.
 
-Versi lama tersimpan di branch `versi-lama`.
+## Premium
+
+Cara bayar cuma muncul kalau udah diisi. Nama gateway nggak pernah tampil di web, cukup "QRIS otomatis".
+
+- **QRIS otomatis** (Meldapay): env `MELDAPAY_API_KEY` + `MELDAPAY_WEBHOOK_SECRET`. Tes pakai key `SBX_...` dulu.
+  Callback URL di dashboard Meldapay: `https://apiz2z.web.id/webhooks/payment`.
+  Tanpa webhook pun tetap kedeteksi, halaman Premium ngecek tiap 5 detik.
+- **QRIS manual, GoPay, DANA**: Dev Panel → Premium → Cara bayar. Pembeli upload bukti, kamu Terima / Tolak di "Perlu dicek".
+- **Paket**: Dev Panel → Premium → Paket Premium.
+- **Endpoint Premium**: kasih `premium: true` di file plugin. Di Docs otomatis dikunci buat yang belum Premium,
+  yang Premium dapet contoh URL lengkap sama `apikey`-nya.
+
+Rank: `FREE`, `PREMIUM`, `SULTAN`, `SEPUH`, `FREEDOM`, `OWNER`. Selain FREE dihitung Premium selama masih aktif.
+
+API key: `zeroapikey-` + 15 huruf/angka. Key lama `yannz_live_...` masih jalan.
+
+## CDN
+
+Endpoint bisa upload hasil ke CDN YANN lewat `cdn.uploadBuffer()` / `cdn.uploadFromLink()`.
+Butuh env `CDN_BOT_API_KEY` (= `BOT_API_KEY` di `/opt/cdn-gweh/.env`).
+
+---
+
+Versi lama ada di branch `versi-lama`.

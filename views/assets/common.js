@@ -1,6 +1,6 @@
 'use strict';
-// Fungsi bersama semua halaman: request ke server, kartu info (IP, lokasi, baterai, koneksi),
-// kirim info terakhir ke server untuk Dev Panel, toast, dan logout.
+// Fungsi bareng semua halaman: request, kartu info (IP, lokasi, baterai, koneksi),
+// presence buat Dev Panel, toast, logout, animasi masuk.
 window.YannApi = (function () {
   async function request(url, options) {
     const requestOptions = Object.assign({ credentials: 'same-origin', headers: {} }, options || {});
@@ -52,7 +52,7 @@ window.YannApi = (function () {
     return `${Math.floor(secondsAgo / 86400)} hari lalu`;
   }
 
-  // Baterai hanya tersedia di Chrome/Edge/Android. Hasil: { level 0-100, charging } atau null.
+  // baterai cuma ada di Chrome/Edge/Android -> { level 0-100, charging } atau null
   let batteryManager = null;
   async function readBattery() {
     try {
@@ -78,7 +78,7 @@ window.YannApi = (function () {
     return connection.effectiveType ? connection.effectiveType.toUpperCase() : 'Online';
   }
 
-  // Kartu IP / Lokasi / Baterai / Koneksi. Baterai dan koneksi diperbarui otomatis.
+  // kartu IP / lokasi / baterai / koneksi, baterai & koneksi update sendiri
   async function renderInfoCards(containerElement) {
     if (!containerElement) return;
     containerElement.className = 'info-cards';
@@ -112,7 +112,7 @@ window.YannApi = (function () {
     if (navigator.connection) navigator.connection.addEventListener('change', refreshConnection);
   }
 
-  // Simpan IP/lokasi/baterai terakhir ke server (untuk Dev Panel), sekarang lalu tiap 2 menit.
+  // kirim IP/lokasi/baterai ke server buat Dev Panel, sekarang lalu tiap 2 menit
   function startPresence() {
     async function sendPresence() {
       if (document.visibilityState === 'hidden') return;
@@ -147,7 +147,6 @@ window.YannApi = (function () {
     location.href = '/';
   }
 
-  // Navigasi atas: tampilkan "Dev Panel" untuk developer, sambungkan tombol logout.
   // Animasi masuk 5 detik: grid, logo dicap, judul diketik, tagline, bar loading.
   // Dipakai buat pembuka web (sekali per sesi) dan abis login. Ketuk di mana aja buat lewati.
   const ENTRANCE_MILLISECONDS = 5000;
@@ -206,6 +205,7 @@ window.YannApi = (function () {
   // Jaga-jaga: kalau animasi "Halo" nggak jadi diputar, halaman jangan ketahan.
   setTimeout(() => { if (!entranceScreen) document.documentElement.classList.remove('intro'); }, 2500);
 
+  // topbar: link Panel cuma buat owner, pasang tombol logout, cek animasi "Halo"
   async function setupTopbar() {
     const logoutButton = document.querySelector('[data-action="logout"]');
     if (logoutButton) logoutButton.addEventListener('click', logout);
@@ -237,8 +237,8 @@ window.YannApi = (function () {
     containerElement.hidden = false;
   }
 
-  // Gambar untuk upload (bukti bayar, QRIS manual). Kalau sudah kecil dikirim apa adanya,
-  // kalau besar diperkecil ke JPEG maksimal 1280px supaya di bawah 1 MB.
+  // gambar buat upload (bukti bayar, QRIS manual). Kecil dikirim apa adanya,
+  // gede dikecilin ke JPEG max 1280px biar di bawah 1 MB.
   const UPLOAD_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
   function readFileAsDataUrl(file) {
     return new Promise((resolve, reject) => {
@@ -290,7 +290,46 @@ window.YannApi = (function () {
     }
   }
 
+  // Dialog konfirmasi bergaya web (pengganti confirm() bawaan browser yang polos).
+  // Hasil: Promise<boolean>. Esc / klik di luar = batal.
+  function askConfirm(questionText, options) {
+    const dialogOptions = Object.assign({ confirmText: 'Oke', cancelText: 'Batal', danger: false, title: 'Yakin?' }, options || {});
+    return new Promise((resolve) => {
+      const previousFocus = document.activeElement;
+      const dialogBackdrop = document.createElement('div');
+      dialogBackdrop.className = 'dialog-backdrop';
+      dialogBackdrop.innerHTML = `
+        <div class="dialog card" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+          <div class="dialog-title" id="dialog-title">${escapeText(dialogOptions.title)}</div>
+          <p class="dialog-text">${escapeText(questionText)}</p>
+          <div class="dialog-actions">
+            <button type="button" class="button small secondary" data-dialog="cancel">${escapeText(dialogOptions.cancelText)}</button>
+            <button type="button" class="button small${dialogOptions.danger ? ' danger' : ''}" data-dialog="confirm">${escapeText(dialogOptions.confirmText)}</button>
+          </div>
+        </div>`;
+      function closeDialog(answer) {
+        document.removeEventListener('keydown', handleKey);
+        dialogBackdrop.classList.add('closing');
+        setTimeout(() => dialogBackdrop.remove(), 180);
+        if (previousFocus && previousFocus.focus) previousFocus.focus();
+        resolve(answer);
+      }
+      function handleKey(keyEvent) {
+        if (keyEvent.key === 'Escape') closeDialog(false);
+      }
+      dialogBackdrop.addEventListener('click', (clickEvent) => {
+        const dialogButton = clickEvent.target.closest('[data-dialog]');
+        if (dialogButton) return closeDialog(dialogButton.dataset.dialog === 'confirm');
+        if (clickEvent.target === dialogBackdrop) closeDialog(false);
+      });
+      document.addEventListener('keydown', handleKey);
+      document.body.appendChild(dialogBackdrop);
+      dialogBackdrop.querySelector('[data-dialog="confirm"]').focus();
+    });
+  }
+
   return {
+    askConfirm,
     readImageForUpload, countUp,
     request, escapeText, countryName, locationText, formatTime, timeAgo, readBattery, batteryText,
     renderInfoCards, startPresence, showToast, logout, setupTopbar, showAnnouncement

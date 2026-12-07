@@ -1,7 +1,7 @@
 'use strict';
-// Paket Premium dan pesanannya.
-// Cara bayar: qris_auto (QRIS otomatis lewat gateway), qris_manual, gopay, dana.
-// Pembayaran manual: user upload bukti, developer klik Terima / Tolak di Dev Panel.
+// Paket & pesanan Premium.
+// Cara bayar: qris_auto (gateway), qris_manual, gopay, dana.
+// Yang manual: user upload bukti, owner Terima/Tolak di Dev Panel.
 const crypto = require('crypto');
 const { query } = require('../lib/db');
 const meldapayService = require('./meldapayService');
@@ -50,7 +50,7 @@ function describeOrder(orderRow) {
 }
 
 // ---------- Status Premium ----------
-// Premium aktif: tier selain FREE/OWNER yang belum habis, atau developer.
+// premium = tier selain FREE/OWNER yang belum habis, atau owner
 function readPremiumState(userRow) {
   if (userService.isOwnerEmail(userRow.email)) return { isPremium: true, expiresAt: null, isOwner: true };
   const hasPaidTier = userRow.tier && !['FREE', 'OWNER'].includes(userRow.tier);
@@ -78,7 +78,7 @@ async function readPaymentSettings() {
   };
 }
 
-// Cara bayar yang bisa dipilih user: hanya yang sudah diisi developer.
+// cara bayar yang muncul cuma yang udah diisi owner
 function listAvailableMethods(paymentSettings) {
   return PAYMENT_METHODS.filter((method) => {
     if (method === 'qris_auto') return meldapayService.isConfigured();
@@ -88,7 +88,7 @@ function listAvailableMethods(paymentSettings) {
   });
 }
 
-// Tujuan transfer untuk pesanan manual (yang ditampilkan ke pembeli).
+// tujuan transfer pesanan manual (yang dilihat pembeli)
 function describePaymentTarget(method, paymentSettings) {
   if (method === 'gopay') return { number: paymentSettings.gopayNumber, name: paymentSettings.gopayName };
   if (method === 'dana') return { number: paymentSettings.danaNumber, name: paymentSettings.danaName };
@@ -214,7 +214,7 @@ async function createOrder(userId, packageId, method) {
   return describeOrder(orderRow);
 }
 
-// Tandai lunas dan tambah masa Premium. Satu perintah SQL: aman kalau dipanggil berkali-kali.
+// tandai lunas + tambah masa Premium. Satu query, aman dipanggil berkali-kali (webhook retry).
 async function markOrderPaid(orderId, netAmount, reviewerId = null) {
   const updatedRows = await query(
     `WITH paid_order AS (
@@ -236,7 +236,7 @@ async function markOrderPaid(orderId, netAmount, reviewerId = null) {
 
 async function markGatewayInvoicePaid(gatewayInvoiceId, paidAmount, netAmount) {
   const [orderRow] = await query('SELECT id, amount FROM premium_orders WHERE gateway_invoice_id = $1', [String(gatewayInvoiceId).slice(0, 80)]);
-  // Tagihan dari aplikasi lain diabaikan; nominal harus sama.
+  // invoice dari app lain diabaikan, nominal harus pas
   if (!orderRow || Number(paidAmount) !== orderRow.amount) return false;
   return markOrderPaid(orderRow.id, netAmount);
 }
@@ -246,8 +246,8 @@ async function readOrderRow(userId, orderId) {
   return orderRow || null;
 }
 
-// Pesanan milik user. QRIS otomatis yang masih pending ditanyakan langsung ke gateway
-// (tetap jalan walau webhook belum diatur). Pesanan manual lewat batas waktu jadi expired.
+// pesanan user. QRIS otomatis yang masih pending dicek langsung ke gateway (jalan walau webhook
+// belum diatur). Pesanan manual yang lewat waktu jadi expired.
 async function readOrderForUser(userId, orderId) {
   const orderRow = await readOrderRow(userId, orderId);
   if (!orderRow) return null;
@@ -261,7 +261,7 @@ async function readOrderForUser(userId, orderId) {
         orderRow.status = 'expired';
       }
     } catch (error) {
-      // Gateway lagi nggak bisa dihubungi: tampilkan status yang tersimpan.
+      // gateway down, pakai status yang ada di db
     }
   }
   if (orderRow.status === 'pending' && orderRow.expired_at && new Date(orderRow.expired_at) <= new Date()) orderRow.status = 'expired';

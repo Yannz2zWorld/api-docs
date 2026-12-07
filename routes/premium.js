@@ -1,6 +1,6 @@
 'use strict';
-// Premium: paket, pesanan (QRIS otomatis, QRIS manual, GoPay, DANA), bukti bayar,
-// API key pribadi, dan webhook QRIS otomatis.
+// Premium: paket, pesanan (QRIS otomatis/manual, GoPay, DANA), bukti bayar,
+// API key, dan webhook QRIS otomatis.
 const express = require('express');
 const QRCode = require('qrcode');
 const premiumService = require('../services/premiumService');
@@ -14,7 +14,7 @@ const { readVisitorIp } = require('../lib/visitor');
 const router = express.Router();
 const webhookRouter = express.Router();
 
-// Alamat yang menerima gambar (bukti bayar, QRIS manual): body JSON boleh sampai 2 MB.
+// route yang nerima gambar (bukti bayar, QRIS manual), body JSON boleh sampai 2 MB
 const LARGE_BODY_PATHS = /^\/(account\/premium\/orders\/[A-Z0-9]{1,40}\/proof|panel\/api\/premium\/qris-manual)$/;
 
 function sendPremiumError(response, error, next) {
@@ -81,7 +81,7 @@ router.get('/account/premium/orders/:orderId', apiNeedsLogin, async (request, re
   }
 });
 
-// QR untuk QRIS otomatis dibuat sendiri dari kode QRIS gateway.
+// QR digambar sendiri dari qr_string gateway
 router.get('/account/premium/orders/:orderId/qr.svg', apiNeedsLogin, async (request, response, next) => {
   try {
     const qrString = await premiumService.readOrderQrString(request.account.id, request.params.orderId);
@@ -244,7 +244,7 @@ router.post('/panel/api/premium/orders/:orderId/reject', apiNeedsOwner, async (r
   }
 });
 
-// ---------- Webhook QRIS otomatis (body mentah untuk cek X-Signature) ----------
+// ---------- Webhook QRIS otomatis (body mentah buat cek X-Signature) ----------
 webhookRouter.post('/webhooks/payment', express.raw({ type: () => true, limit: '64kb' }), async (request, response) => {
   if (!meldapayService.isValidWebhookSignature(request.body, request.get('x-signature'))) {
     return response.status(401).send('Invalid signature');

@@ -1,7 +1,7 @@
 'use strict';
-// Meldapay (QRIS). Panduan: dashboard Meldapay -> Panduan API.
-// Pengaturan: MELDAPAY_API_KEY (production "MELDAPAY_..." atau sandbox "SBX_...") dan MELDAPAY_WEBHOOK_SECRET.
-// API key dikirim sebagai parameter ?apikey= (sesuai panduan), jadi URL request tidak pernah dicatat di log.
+// Gateway QRIS otomatis (Meldapay). Nama ini nggak pernah tampil di web.
+// Env: MELDAPAY_API_KEY (live "MELDAPAY_..." / sandbox "SBX_...") dan MELDAPAY_WEBHOOK_SECRET.
+// Key dikirim lewat ?apikey= (sesuai docs mereka), jadi URL request jangan di-log.
 const crypto = require('crypto');
 
 const MELDAPAY_BASE_URL = 'https://meldapay.com';
@@ -33,7 +33,7 @@ async function callMeldapay(apiPath, parameters) {
   return responseData;
 }
 
-// Hasil: { invoice_id, amount, fee, total, net_amount, qris_image, qr_string, payment_link, expired_at }
+// -> { invoice_id, amount, fee, total, net_amount, qris_image, qr_string, payment_link, expired_at }
 async function createInvoice(amount) {
   const invoice = await callMeldapay('/api/invoice', { amount });
   if (invoice.success !== true || !invoice.invoice_id) {
@@ -43,12 +43,12 @@ async function createInvoice(amount) {
   return invoice;
 }
 
-// Hasil: { invoice_id, status: pending | paid | expired, net_amount, ... }
+// -> { invoice_id, status: pending | paid | expired, net_amount, ... }
 async function readInvoiceStatus(invoiceId) {
   return callMeldapay('/api/invoice/status', { invoice_id: invoiceId });
 }
 
-// Header X-Signature = HMAC-SHA256 (hex, huruf kecil) dari body mentah dengan MELDAPAY_WEBHOOK_SECRET.
+// X-Signature = HMAC-SHA256 hex dari body mentah pakai MELDAPAY_WEBHOOK_SECRET
 function isValidWebhookSignature(rawBody, signatureHeader) {
   const webhookSecret = process.env.MELDAPAY_WEBHOOK_SECRET;
   if (!webhookSecret || !Buffer.isBuffer(rawBody)) return false;

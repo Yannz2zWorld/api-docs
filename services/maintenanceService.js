@@ -1,8 +1,7 @@
 'use strict';
-// "Maintenance Info Website": when the owner turns it on, the whole site (pages, sign-in,
-// register, API) answers with the maintenance notice for everyone except the owner. Enforced on
-// the server (index.js middleware + the sign-in handlers), never only in the browser.
-// The flag lives in server_settings; each instance caches it for a few seconds.
+// Mode maintenance: kalau dinyalain owner, semua (halaman, login, daftar, API) nampilin
+// info maintenance kecuali buat owner. Dicek di server, bukan cuma di browser.
+// Statusnya di server_settings, di-cache beberapa detik per instance.
 const { query } = require('../lib/db');
 
 const TTL_MS = 5000;
@@ -13,7 +12,7 @@ let cachedAt = 0;
 async function state() {
   if (cached && Date.now() - cachedAt < TTL_MS) return cached;
   try {
-    // to_jsonb: the start time and the Dev announcement (migration 022) are optional columns.
+    // to_jsonb: kolom waktu mulai & pengumuman (migrasi 022) bisa belum ada
     const row = (await query('SELECT to_jsonb(server_settings.*) AS s FROM server_settings WHERE id=1'))[0]?.s || {};
     cached = {
       enabled: row.maintenance_enabled === true,
@@ -22,7 +21,7 @@ async function state() {
       announcement: announcement(row)
     };
   } catch (e) {
-    // Without the database nothing works anyway; do not lock the owner out on a read error.
+    // db error: jangan sampai owner kekunci
     console.error('Maintenance flag read failed:', { code: e?.code || null });
     cached = { enabled: false, message: DEFAULT_MESSAGE, since: null, announcement: null };
   }
@@ -30,7 +29,7 @@ async function state() {
   return cached;
 }
 
-// The Developer panel's "Pengumuman Dev" (shown on the sign-in page and Home); null when empty.
+// pengumuman dari Dev Panel (tampil di login & Home), null kalau kosong
 function announcement(row) {
   const message = String(row.announce_message || '').trim();
   if (!message) return null;
@@ -44,7 +43,7 @@ function announcement(row) {
   };
 }
 
-// What the announcement cards show (GET /auth/announce, and the maintenance sign-in page).
+// isi kartu pengumuman (dipakai /account/announcement & halaman maintenance)
 async function publicState() {
   const s = await state();
   return { maintenance: s.enabled ? { message: s.message, since: s.since } : null, announcement: s.announcement };

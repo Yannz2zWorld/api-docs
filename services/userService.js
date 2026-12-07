@@ -5,14 +5,13 @@ const { query } = require('../lib/db');
 const DEFAULT_TIER = 'FREE';
 const DEFAULT_STATUS = 'active';
 const OWNER_TIER = 'OWNER';
-// tier_expires_at is read through to_jsonb so these queries keep working on a database
-// that has not run migration 007 yet (the value is then simply NULL = no expiry).
+// tier_expires_at dibaca lewat to_jsonb biar tetap jalan di db yang belum migrasi 007 (NULL = nggak habis)
 const USER_COLUMNS = `id, google_id, email, name, picture, tier, status,
             daily_usage, last_usage_reset, created_at, updated_at, banned_at, ban_reason, session_version,
             (to_jsonb(users.*) ->> 'tier_expires_at')::timestamptz AS tier_expires_at,
             (to_jsonb(users.*) ->> 'display_name') AS display_name,
             (to_jsonb(users.*) ->> 'public_id') AS public_id`;
-// Numeric user ID: random per account (migration 011); the owner is always this number.
+// ID angka user: acak per akun (migrasi 011), owner selalu angka ini
 const OWNER_PUBLIC_ID = 10000000;
 
 function normalizeEmail(email) {
@@ -24,7 +23,7 @@ function isOwnerEmail(email) {
   return Boolean(configured && normalizeEmail(email) === configured);
 }
 
-// A purchased tier past its expiry counts as FREE; a stored 'OWNER' without OWNER_EMAIL too.
+// tier yang udah habis dianggap FREE, begitu juga 'OWNER' yang bukan OWNER_EMAIL
 function effectiveTier(row, owner = isOwnerEmail(row?.email)) {
   if (owner) return OWNER_TIER;
   if (!row?.tier || row.tier === OWNER_TIER) return DEFAULT_TIER;
@@ -32,8 +31,7 @@ function effectiveTier(row, owner = isOwnerEmail(row?.email)) {
   return row.tier;
 }
 
-// Account name shown in the live chat and profile: the user's own choice, or derived from the
-// email's local part (letters only, up to the first digit/symbol): aghaabryan1234@… → Aghaabryan.
+// nama akun: pilihan user sendiri, atau dari email (huruf sebelum angka/simbol pertama)
 function defaultAccountName(email) {
   const local = String(email || '').split('@')[0];
   const word = local.replace(/[^A-Za-z]+/g, ' ').trim().split(' ')[0] || 'User';
@@ -48,7 +46,7 @@ function publicId(row, owner = isOwnerEmail(row?.email)) {
   return row?.public_id ? Number(row.public_id) : null;
 }
 
-// Finds an account by numeric ID, internal uuid or email (owner panel lookups).
+// cari akun lewat ID angka, uuid, atau email (buat Dev Panel)
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function findByAnyId(value) {
   const who = String(value || '').trim().slice(0, 200);
@@ -157,7 +155,7 @@ async function upsertGoogleUser(profile) {
       [googleId, email, name, picture, owner ? OWNER_TIER : DEFAULT_TIER, DEFAULT_STATUS]
     );
   } catch (error) {
-    // Two concurrent first logins: the other request inserted the row; update it instead.
+    // dua login pertama barengan: row udah dibikin request lain, update aja
     if (error.code === '23505' && !profile.retried) return upsertGoogleUser({ ...profile, retried: true });
     throw error;
   }
@@ -167,7 +165,7 @@ async function upsertGoogleUser(profile) {
 async function getUserForSession(session) {
   const identity = session?.sub || session?.googleId || '';
   const row = await findByIdOrGoogleId(identity);
-  // A cookie issued before the last logout/ban carries an older version and is rejected.
+  // cookie dari sebelum logout/blokir terakhir versinya lama, ditolak
   if (row && Number(session?.sv || 0) !== Number(row.session_version || 0)) return null;
   return mapUser(row);
 }
@@ -185,7 +183,7 @@ async function getUserById(id) {
   return mapUser(rows[0]);
 }
 
-// ---------------------------------------------------------------- email + password accounts
+// ---------- akun email + sandi ----------
 const AUTH_COLUMNS = "id, google_id, email, name, picture, tier, status, session_version, password_hash, email_verified, failed_login_count, locked_until, (to_jsonb(users.*) ->> 'tier_expires_at')::timestamptz AS tier_expires_at";
 
 async function findAuthByEmail(email) {
@@ -208,7 +206,7 @@ async function markEmailVerified(userId) {
   await query('UPDATE users SET email_verified = true, updated_at = NOW() WHERE id = $1', [userId]);
 }
 
-// New password: proves inbox ownership (code), clears lockout and signs out every other session.
+// sandi baru (udah lolos kode email): buka kunci + logout semua sesi lain
 async function setPassword(userId, passwordHash) {
   const rows = await query(
     `UPDATE users SET password_hash = $2, password_updated_at = NOW(), email_verified = true,
@@ -234,8 +232,8 @@ async function clearFailedLogins(userId) {
   await query('UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE id = $1 AND (failed_login_count <> 0 OR locked_until IS NOT NULL)', [userId]);
 }
 
-// Google proved the email. If the account was created with a password that was never verified,
-// someone else may have pre-registered this address: drop that password and its sessions.
+// Google udah buktiin emailnya. Kalau akun ini punya sandi yang belum pernah diverifikasi,
+// bisa jadi didaftarin orang lain duluan: buang sandinya + sesinya.
 async function secureGoogleLink(userId) {
   try {
     const rows = await query(
@@ -249,7 +247,7 @@ async function secureGoogleLink(userId) {
     );
     return rows[0] ? Number(rows[0].session_version) : null;
   } catch (error) {
-    // Before migration 006 there are no password accounts, so there is nothing to secure.
+    // sebelum migrasi 006 belum ada akun sandi, skip
     if (error.code === '42703') return null;
     throw error;
   }

@@ -1,6 +1,6 @@
 'use strict';
-// Memuat endpoint dari folder plugin/ (satu file .js = satu endpoint, format di plugin/README.md)
-// dan memasangnya ke Express. Jawaban selalu JSON: { status, creator, result } atau { status, message }.
+// Load endpoint dari plugin/ (1 file = 1 endpoint, format di plugin/README.md) terus pasang ke Express.
+// Jawaban selalu JSON: { status, creator, result } atau { status, message }.
 const fs = require('fs');
 const path = require('path');
 const settings = require('../settings');
@@ -33,8 +33,8 @@ function describeEndpoint(endpoint) {
   };
 }
 
-// Endpoint Premium: boleh dipakai user Premium (atau developer) lewat ?apikey= / header x-api-key,
-// atau dari browser yang sedang login (tombol "Coba" di Docs).
+// Endpoint Premium: user Premium/owner lewat ?apikey= atau header x-api-key,
+// atau dari browser yang lagi login (tombol Coba di Docs).
 async function checkPremiumAccess(request, response) {
   const givenKey = request.get('x-api-key') || request.query.apikey || '';
   if (givenKey) {

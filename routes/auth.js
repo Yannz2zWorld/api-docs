@@ -1,8 +1,7 @@
 'use strict';
-// Email + password authentication: register (with email verification), login,
-// forgot/reset password via a 6-digit email code sent as "YannApi".
-// Responses never reveal whether an email is registered, except where unavoidable
-// (registering an address that is already taken).
+// Login email + sandi: daftar (verifikasi kode email), masuk, lupa/reset sandi.
+// Kode 6 angka dikirim atas nama "YannApi".
+// Jawaban sengaja nggak ngasih tau email terdaftar atau nggak (kecuali pas daftar email yang udah dipakai).
 const express = require('express');
 const users = require('../services/userService');
 const passwords = require('../services/passwordService');
@@ -23,7 +22,7 @@ module.exports = function authRouter() {
   const field = (req, name) => (typeof req.body?.[name] === 'string' ? req.body[name] : '');
   const normalEmail = req => field(req, 'email').trim().toLowerCase();
 
-  // These routes set the session cookie: refuse cross-site callers (login CSRF).
+  // route ini ngeset cookie sesi, tolak request dari situs lain (login CSRF)
   router.use(['/auth/register', '/auth/login', '/auth/email', '/auth/password'], (req, res, next) => {
     const origin = req.get('origin');
     if (req.method === 'POST' && ((origin && origin !== `${req.protocol}://${req.get('host')}`) || req.get('sec-fetch-site') === 'cross-site')) {
@@ -32,7 +31,7 @@ module.exports = function authRouter() {
     next();
   });
 
-  // Cloudflare Turnstile on every sign-in form (no-op until the keys are configured).
+  // Turnstile di semua form login (lewat aja kalau key belum diisi)
   router.use(['/auth/login', '/auth/register', '/auth/email/verify', '/auth/email/resend', '/auth/password/forgot', '/auth/password/reset'], turnstile.guard());
 
   async function sendCode(user, purpose) {
@@ -56,7 +55,7 @@ module.exports = function authRouter() {
     if (!EMAIL_RE.test(address) || address.length > 254) return fail(res, 400, 'INVALID_EMAIL', 'Format email-nya nggak valid.');
     const weak = passwords.passwordProblem(password);
     if (weak) return fail(res, 400, 'WEAK_PASSWORD', weak);
-    // Accounts must be verified by email; without a mail provider no account could ever activate.
+    // akun wajib verifikasi email, jadi kalau email belum diatur daftar ditutup
     if (!email.isConfigured()) return fail(res, 503, 'EMAIL_NOT_CONFIGURED', 'Daftar pakai email belum bisa. Pakai login Google aja ya.');
     if (await users.findAuthByEmail(address)) return fail(res, 409, 'EMAIL_TAKEN', 'Email ini udah terdaftar. Login aja, atau pakai Lupa sandi.');
     let account;
@@ -129,7 +128,7 @@ module.exports = function authRouter() {
     if (!EMAIL_RE.test(address)) return fail(res, 400, 'INVALID_EMAIL', 'Format email-nya nggak valid.');
     if (!email.isConfigured()) return fail(res, 503, 'EMAIL_NOT_CONFIGURED', 'Reset sandi lewat email belum diatur. Hubungi developer ya.');
     const account = await users.findAuthByEmail(address);
-    // Google-only accounts may also set a password this way: the code proves inbox ownership.
+    // akun Google juga bisa bikin sandi lewat sini, kode email udah buktiin pemiliknya
     if (account && account.status === 'active') {
       try { await sendCode(account, 'reset'); } catch { return fail(res, 502, 'EMAIL_SEND_FAILED', 'Email gagal dikirim. Coba lagi bentar ya.'); }
     }

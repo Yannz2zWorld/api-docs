@@ -1,8 +1,7 @@
 'use strict';
-// Cloudflare Turnstile: every way of signing in (email/password, register, email code, password
-// reset, Google button and Google redirect) needs a passed Turnstile check. Off until both keys are
-// set in the environment, so sign-in keeps working before setup. Config: TURNSTILE_SITE_KEY (public,
-// shown to the browser) and TURNSTILE_SECRET_KEY (server only, never logged or returned).
+// Cloudflare Turnstile buat semua jalur login (email, daftar, kode, reset, Google).
+// Mati kalau TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY belum diisi, jadi login tetap jalan.
+// Secret key cuma di server, jangan di-log.
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 const siteKey = () => process.env.TURNSTILE_SITE_KEY || '';
@@ -23,14 +22,14 @@ async function verify(token, remoteIp) {
     if (r.ok && data.success === true) return { ok: true };
     return { ok: false, status: 403, error: 'TURNSTILE_FAILED', message: 'Verifikasi keamanan gagal atau udah kedaluwarsa. Coba lagi ya.' };
   } catch {
-    // Fail closed: without a verdict the request is refused.
+    // nggak dapet jawaban dari Cloudflare = tolak
     return { ok: false, status: 503, error: 'TURNSTILE_UNAVAILABLE', message: 'Verifikasi keamanan lagi nggak bisa dihubungi. Coba lagi bentar ya.' };
   } finally {
     clearTimeout(timer);
   }
 }
 
-// Express middleware: reads the token from the JSON body ("turnstileToken") and drops it after use.
+// middleware: ambil turnstileToken dari body, hapus abis dicek
 function guard() {
   return async (req, res, next) => {
     if (req.method !== 'POST' || !isEnabled()) { if (req.body) delete req.body.turnstileToken; return next(); }
@@ -43,8 +42,7 @@ function guard() {
   };
 }
 
-// For the Google redirect flow (GET /auth/google?ts=<token>): without a passed check the browser is
-// sent back to the login page instead of to Google, so no OAuth state is ever issued.
+// buat /auth/google?ts=<token>: gagal cek -> balik ke halaman login, nggak lanjut ke Google
 function redirectGuard(back = '/?login=turnstile') {
   return async (req, res, next) => {
     if (!isEnabled()) return next();

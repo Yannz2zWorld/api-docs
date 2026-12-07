@@ -1,5 +1,5 @@
 'use strict';
-// Info terakhir tiap user (IP, lokasi, baterai, terakhir aktif) untuk Dev Panel.
+// Info terakhir tiap user (IP, lokasi, baterai, terakhir aktif) buat Dev Panel.
 const { query } = require('../lib/db');
 
 async function savePresence(userId, visitor, battery) {

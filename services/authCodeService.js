@@ -1,7 +1,7 @@
 'use strict';
-// One-time 6-digit email codes for account verification and password reset.
-// Only an HMAC of the code is stored; a code expires after CODE_TTL_MINUTES, allows
-// MAX_ATTEMPTS wrong guesses, and is single-use. Sending is throttled per user.
+// Kode 6 angka sekali pakai (verifikasi email & reset sandi).
+// Yang disimpan cuma HMAC-nya. Kadaluarsa setelah CODE_TTL_MINUTES, maksimal MAX_ATTEMPTS
+// salah tebak, dan pengirimannya dibatasi per user.
 const crypto = require('crypto');
 const { query } = require('../lib/db');
 
@@ -14,8 +14,8 @@ function codeHash(userId, purpose, code) {
   return crypto.createHmac('sha256', process.env.AUTH_SECRET || '').update(`${userId}:${purpose}:${code}`).digest('hex');
 }
 
-// Returns { code } when a new code may be sent, or { throttled: true } when the user asked too
-// recently / too often (callers still answer generically so nothing about the account leaks).
+// hasil { code } kalau boleh kirim, { throttled: true } kalau kebanyakan minta.
+// Yang manggil tetap jawab umum biar info akun nggak bocor.
 async function issueCode(userId, purpose) {
   const recent = (await query(
     `SELECT count(*) FILTER (WHERE created_at > now() - make_interval(secs => $3))::int AS cooldown,
@@ -25,7 +25,7 @@ async function issueCode(userId, purpose) {
   ))[0];
   if (recent.cooldown > 0 || recent.hourly >= MAX_PER_HOUR) return { throttled: true };
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-  // A new code replaces any older unused one for the same purpose.
+  // kode baru gantiin kode lama yang belum kepake
   await query('UPDATE auth_codes SET consumed_at = now() WHERE user_id = $1 AND purpose = $2 AND consumed_at IS NULL', [userId, purpose]);
   await query(
     `INSERT INTO auth_codes(user_id, purpose, code_hash, expires_at) VALUES ($1, $2, $3, now() + make_interval(mins => $4))`,
@@ -34,7 +34,7 @@ async function issueCode(userId, purpose) {
   return { code, minutes: CODE_TTL_MINUTES };
 }
 
-// Consumes the latest live code if it matches. Wrong guesses count against the code.
+// pakai kode terbaru kalau cocok. Salah tebak dihitung.
 async function consumeCode(userId, purpose, code) {
   const value = String(code || '').trim();
   if (!/^\d{6}$/.test(value)) return false;
@@ -51,7 +51,7 @@ async function consumeCode(userId, purpose, code) {
     await query('UPDATE auth_codes SET attempts = attempts + 1 WHERE id = $1', [row.id]);
     return false;
   }
-  // Single use, even under concurrent submissions of the same code.
+  // sekali pakai, aman walau dikirim barengan
   const used = await query('UPDATE auth_codes SET consumed_at = now() WHERE id = $1 AND consumed_at IS NULL RETURNING id', [row.id]);
   return used.length === 1;
 }

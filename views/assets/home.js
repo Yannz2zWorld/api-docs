@@ -63,7 +63,7 @@
   }
 
   newKeyButton.addEventListener('click', async () => {
-    if (newKeyButton.textContent === 'Buat ulang' && !confirm('Bikin API key baru? Key yang lama langsung nggak kepake lagi.')) return;
+    if (newKeyButton.textContent === 'Buat ulang' && !(await YannApi.askConfirm('Key yang lama langsung nggak kepake lagi. Bot atau script yang masih pakai key lama harus diganti.', { title: 'Bikin API key baru?', confirmText: 'Bikin baru' }))) return;
     newKeyButton.disabled = true;
     const keyResult = await YannApi.request('/account/api-key', { method: 'POST' });
     newKeyButton.disabled = false;

@@ -1,5 +1,5 @@
 'use strict';
-// Data akun untuk halaman web: profil, info pengunjung (IP/lokasi), baterai, logout.
+// Data akun buat halaman web: profil, IP/lokasi, baterai, logout.
 const express = require('express');
 const userService = require('../services/userService');
 const auditService = require('../services/auditService');
@@ -12,7 +12,7 @@ const { readVisitor } = require('../lib/visitor');
 
 const router = express.Router();
 
-// Pengaturan halaman login: tombol Google aktif atau tidak, Turnstile, daftar email.
+// config halaman login: Google nyala/nggak, Turnstile, daftar email
 router.get('/auth/config', (request, response) => {
   response.set('Cache-Control', 'no-store');
   response.json({
@@ -22,13 +22,13 @@ router.get('/auth/config', (request, response) => {
   });
 });
 
-// IP dan lokasi pengunjung sendiri (boleh tanpa login, dipakai kartu info).
+// IP & lokasi sendiri, boleh tanpa login (kartu info)
 router.get('/account/visitor', (request, response) => {
   response.set('Cache-Control', 'no-store');
   response.json({ success: true, visitor: readVisitor(request) });
 });
 
-// Pengumuman dan status maintenance untuk kartu di halaman.
+// pengumuman + status maintenance
 router.get('/account/announcement', async (request, response) => {
   response.set('Cache-Control', 'no-store');
   try {
@@ -61,7 +61,7 @@ router.get('/account/me', async (request, response, next) => {
   }
 });
 
-// Dikirim halaman tiap beberapa menit: menyimpan IP, lokasi dan baterai terakhir untuk Dev Panel.
+// dikirim halaman tiap beberapa menit: simpan IP, lokasi, baterai terakhir buat Dev Panel
 router.post('/account/presence', apiNeedsLogin, async (request, response, next) => {
   try {
     const batteryInput = request.body && request.body.battery;
@@ -79,7 +79,7 @@ router.post('/auth/logout', async (request, response) => {
   const sessionData = readSession(request);
   clearSession(response);
   if (sessionData && sessionData.userId) {
-    // Semua cookie akun ini ikut tidak berlaku, termasuk yang tersalin ke perangkat lain.
+    // naikin session_version: semua cookie akun ini mati, termasuk di HP lain
     try {
       await userService.revokeSessions(sessionData.userId);
     } catch (error) {

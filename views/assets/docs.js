@@ -63,7 +63,7 @@
     }
     endpointList.innerHTML = shownEndpoints.length
       ? shownEndpoints.map(({ endpoint, endpointIndex }) => makeEndpointCard(endpoint, endpointIndex)).join('')
-      : '<div class="card section empty">Tidak ada yang cocok.</div>';
+      : '<div class="card section empty">Nggak ada yang cocok.</div>';
   }
 
   function makeRequestUrl(endpoint, formElement) {
