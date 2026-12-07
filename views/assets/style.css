@@ -330,7 +330,16 @@ details.endpoint:not([open]) { content-visibility: auto; contain-intrinsic-size:
 .package-form { margin-bottom: 16px; }
 .key-text { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
 [data-part="order"] { scroll-margin-top: 80px; }
-.locked { display: grid; justify-items: start; gap: 8px; padding: 12px; background: var(--surface-soft); border: var(--border); border-radius: var(--radius-small); }
+.locked { display: grid; justify-items: start; gap: 6px; padding: 14px; background: var(--surface-soft); border: var(--border); border-radius: var(--radius-small); }
+.locked p { margin: 0; }
+.locked .button { margin-top: 6px; }
+.locked-title { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.lock-icon { width: 1.1em; height: 1.1em; flex: none; fill: currentColor; }
+/* endpoint yang belum kebuka buat user ini: kartu abu-abu + badge Locked */
+details.endpoint.is-locked, details.endpoint.is-locked[open] { background: #f1f4f7; border-color: var(--line); }
+details.endpoint.is-locked .list-title, details.endpoint.is-locked .method { opacity: 0.55; }
+details.endpoint.is-locked .endpoint-path { color: var(--ink-faint); }
+.badge-locked { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-soft); background: #e6ebf0; text-transform: none; }
 .example-url { margin-top: 10px; overflow-wrap: anywhere; white-space: normal; }
 .code-sample { margin: 12px 0 8px; overflow-x: auto; }
 .media-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
