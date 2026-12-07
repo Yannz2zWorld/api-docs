@@ -40,6 +40,7 @@ Mau hapus permanen: hapus file-nya terus push.
 
 ## Proxy ke API luar
 
-Contoh: `nexray.js` export array 372 endpoint yang proxy ke api.nexray.eu.cc.
+Endpoint proxy ke api.nexray.eu.cc ada di subfolder per kategori (ai/, maker/, tools/, dll).
 Tiap endpoint punya `source: 'nexray'` yang tampil di Dev Panel (tapi nggak di Docs).
+Shared proxy helper ada di `lib/nexrayProxy.js`.
 Media hasil dari luar di-upload ulang ke CDN sendiri supaya link asalnya nggak bocor.

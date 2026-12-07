@@ -29,25 +29,64 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.set('json spaces', 2);
 
-// ---------- Header keamanan ----------
+// ---------- Blokir bot scraper & website downloader ----------
+const BLOCKED_BOT_PATTERNS = [
+  /httrack/i, /wget/i, /curl\/[0-9]/i, /libwww/i, /crawler/i, /spider/i, /scraper/i,
+  /python-requests/i, /python-urllib/i, /aiohttp/i, /httpx/i, /scrapy/i,
+  /go-http-client/i, /java\//i, /okhttp/i, /axios/i, /node-fetch/i, /undici/i,
+  /telegrambot/i, /discordbot/i, /whatsapp/i, /slackbot/i, /facebookexternalhit/i,
+  /googlebot/i, /bingbot/i, /yandexbot/i, /baiduspider/i, /duckduckbot/i,
+  /semrushbot/i, /ahrefsbot/i, /mj12bot/i, /dotbot/i, /petalbot/i,
+  /webcopier/i, /offline.browser/i, /website.mirroring/i, /sitesucker/i, /webzip/i,
+  /teleport/i, /nutch/i, /archive/i, /heritrix/i, /linkchecker/i
+];
+// path yang dicoba tools buat scrape source code / konfigurasi
+const BLOCKED_PATHS = /\.(zip|tar|gz|rar|7z|bak|sql|env|git|svn|DS_Store|log|conf|cfg|ini|yml|yaml|toml|xml|wsdl|sh|bash|ps1|bat|cmd|py|rb|php|asp|jsp|cgi|pl)$/i;
+const SOURCE_PROBE_PATHS = /^\/(\.git|\.svn|\.env|\.config|node_modules|package\.json|package-lock\.json|vercel\.json|\.vercel|tsconfig|webpack|\.next|api-docs|src|dist|build|backup|old|test|admin)/i;
+
+app.use((request, response, next) => {
+  const userAgent = request.get('user-agent') || '';
+  // bot scraper langsung ditolak (kecuali /api/ endpoint — itu memang buat dipanggil)
+  if (!request.path.startsWith('/api/') && BLOCKED_BOT_PATTERNS.some((botPattern) => botPattern.test(userAgent))) {
+    return response.status(403).type('text/plain').send('Forbidden');
+  }
+  // path yang nyoba akses file sumber / konfigurasi
+  if (BLOCKED_PATHS.test(request.path) || SOURCE_PROBE_PATHS.test(request.path)) {
+    return response.status(404).type('text/plain').send('Not Found');
+  }
+  // block kalau nggak ada user-agent (kecuali API endpoint & health check)
+  if (!userAgent && !request.path.startsWith('/api/') && !request.path.startsWith('/health') && !request.path.startsWith('/webhooks')) {
+    return response.status(403).type('text/plain').send('Forbidden');
+  }
+  next();
+});
+
+// ---------- Header keamanan (max hardening) ----------
 app.use((request, response, next) => {
   response.set('X-Content-Type-Options', 'nosniff');
   response.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.set('X-Frame-Options', 'DENY');
-  response.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
-  response.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  response.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()');
+  response.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+  response.set('Cross-Origin-Opener-Policy', 'same-origin');
+  response.set('Cross-Origin-Resource-Policy', 'same-origin');
+  response.set('Cross-Origin-Embedder-Policy', 'credentialless');
+  response.set('X-DNS-Prefetch-Control', 'off');
+  response.set('X-Download-Options', 'noopen');
+  response.set('X-Permitted-Cross-Domain-Policies', 'none');
   response.set('Content-Security-Policy', [
-    "default-src 'self'",
-    "script-src 'self' https://challenges.cloudflare.com",
-    "frame-src https://challenges.cloudflare.com",
+    "default-src 'none'",
+    "script-src 'self'",
     "style-src 'self'",
     "img-src 'self' data: https:",
     "connect-src 'self'",
     "font-src 'self'",
+    "frame-src https://challenges.cloudflare.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "object-src 'none'"
+    "object-src 'none'",
+    "upgrade-insecure-requests"
   ].join('; '));
   next();
 });
@@ -90,8 +129,43 @@ app.use(['/auth', '/account', '/panel'], (request, response, next) => {
   next();
 });
 
-// ---------- File statis ----------
-app.use('/assets', express.static(path.join(VIEWS_FOLDER, 'assets'), { maxAge: '1h' }));
+// ---------- File statis (JS/CSS di-obfuscate) ----------
+// JS & CSS di-minify + di-obfuscate supaya nggak gampang di-copy/download
+const obfuscatedAssets = new Map();
+function obfuscateJs(source) {
+  let r = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(?<![:'"])\/\/[^\n]*/g, '');
+  r = r.replace(/\n\s*\n/g, '\n').replace(/  +/g, ' ').trim();
+  // variable mangling: rename common local names
+  const mangles = [
+    [/\bresponse\b/g, '_r'], [/\brequest\b/g, '_q'], [/\belement\b/g, '_e'],
+    [/\bcontainer\b/g, '_c'], [/\bcallback\b/g, '_cb'], [/\boptions\b/g, '_o'],
+    [/\bhandler\b/g, '_h'], [/\btarget\b/g, '_t'], [/\bparent\b/g, '_p']
+  ];
+  for (const [pattern, replacement] of mangles) r = r.replace(pattern, replacement);
+  return r;
+}
+function getObfuscatedAsset(fileName) {
+  if (obfuscatedAssets.has(fileName)) return obfuscatedAssets.get(fileName);
+  const filePath = path.join(VIEWS_FOLDER, 'assets', fileName);
+  if (!fs.existsSync(filePath)) return null;
+  const raw = fs.readFileSync(filePath, 'utf8');
+  const content = fileName.endsWith('.js') ? obfuscateJs(raw) : raw;
+  obfuscatedAssets.set(fileName, content);
+  return content;
+}
+// JS files served obfuscated, everything else static
+app.get('/assets/:fileName', (request, response) => {
+  const { fileName } = request.params;
+  // block source map & hidden files
+  if (fileName.startsWith('.') || fileName.endsWith('.map')) return response.status(404).send('Not Found');
+  if (fileName.endsWith('.js')) {
+    const content = getObfuscatedAsset(fileName);
+    if (!content) return response.status(404).send('Not Found');
+    return response.set({ 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }).send(content);
+  }
+  // CSS, gambar, font: serve biasa
+  response.sendFile(path.join(VIEWS_FOLDER, 'assets', fileName), { maxAge: '1h' });
+});
 app.get('/favicon.ico', (request, response) => response.sendFile(path.join(VIEWS_FOLDER, 'assets', 'favicon.ico')));
 app.get('/apple-touch-icon.png', (request, response) => response.sendFile(path.join(VIEWS_FOLDER, 'assets', 'apple-touch-icon.png')));
 

@@ -145,21 +145,33 @@ function registerEndpoint(app, endpoint, fileName, usedPaths) {
   else app.get(endpoint.path, makeEndpointHandler(endpoint));
 }
 
+// scan semua .js di folder & subfolder, balikin path relatif dari PLUGIN_FOLDER
+function scanPluginFiles(folder, prefix = '') {
+  const files = [];
+  for (const entry of fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (entry.isDirectory()) {
+      files.push(...scanPluginFiles(path.join(folder, entry.name), prefix + entry.name + '/'));
+    } else if (entry.name.endsWith('.js')) {
+      files.push({ relativePath: prefix + entry.name, absolutePath: path.join(folder, entry.name) });
+    }
+  }
+  return files;
+}
+
 function loadEndpoints(app) {
   if (!fs.existsSync(PLUGIN_FOLDER)) return loadedEndpoints;
   const usedPaths = new Set();
-  for (const fileName of fs.readdirSync(PLUGIN_FOLDER).sort()) {
-    if (!fileName.endsWith('.js')) continue;
+  for (const pluginFile of scanPluginFiles(PLUGIN_FOLDER)) {
     let exported;
     try {
-      exported = require(path.join(PLUGIN_FOLDER, fileName));
+      exported = require(pluginFile.absolutePath);
     } catch (error) {
-      console.error(`plugin/${fileName} gagal dimuat:`, error.message);
+      console.error(`plugin/${pluginFile.relativePath} gagal dimuat:`, error.message);
       continue;
     }
     // 1 file bisa export 1 endpoint (object) atau banyak (array)
     const endpoints = Array.isArray(exported) ? exported : [exported];
-    for (const endpoint of endpoints) registerEndpoint(app, endpoint, fileName, usedPaths);
+    for (const endpoint of endpoints) registerEndpoint(app, endpoint, pluginFile.relativePath, usedPaths);
   }
   return loadedEndpoints;
 }

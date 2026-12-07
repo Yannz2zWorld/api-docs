@@ -1,0 +1,16 @@
+'use strict';
+const { proxyNexray } = require('../../lib/nexrayProxy');
+
+module.exports = {
+  name: 'Instagram',
+  category: 'Downloader',
+  path: '/api/downloader/instagram',
+  method: 'GET',
+  premium: false,
+  source: 'nexray',
+  description: 'Download video/foto dari Instagram',
+  parameters: [{"name": "url", "required": true}],
+  async run({ values, cdn }) {
+    return proxyNexray('/downloader/instagram', 'GET', values, cdn);
+  }
+};
