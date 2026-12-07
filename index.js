@@ -6,10 +6,13 @@ require('dotenv').config({ quiet: true });
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
+const JavaScriptObfuscator = require('javascript-obfuscator');
 const settings = require('./settings');
 const userService = require('./services/userService');
 const maintenanceService = require('./services/maintenanceService');
+const turnstileService = require('./services/turnstileService');
 const endpointService = require('./services/endpointService');
 const { healthCheck, checkSchema } = require('./lib/db');
 const { classifyDatabaseError, missingAuthConfig } = require('./lib/authErrors');
@@ -129,15 +132,48 @@ app.use(['/auth', '/account', '/panel'], (request, response, next) => {
   next();
 });
 
-// ---------- File statis (JS/CSS di-obfuscate) ----------
-// JS & CSS di-minify + di-obfuscate supaya nggak gampang di-copy/download
+// ---------- File statis (JS di-obfuscate) ----------
+// JS diacak level berat (javascript-obfuscator) supaya nggak bisa dibaca atau di-copy:
+// teks dikunci RC4, alur kode diacak, ada kode palsu, dan kodenya rusak sendiri kalau dirapikan.
+// Jebakan DevTools (debugProtection) nggak dipakai: butuh eval, sedangkan CSP web ini nolak eval.
+// renameGlobals mati supaya YannApi tetap bisa dipakai antar file.
+// Hasilnya disimpan di memori, jadi cuma request pertama tiap file yang agak lama.
+const OBFUSCATOR_OPTIONS = {
+  target: 'browser',
+  seed: 2026,
+  compact: true,
+  simplify: true,
+  controlFlowFlattening: true,
+  controlFlowFlatteningThreshold: 0.5,
+  deadCodeInjection: true,
+  deadCodeInjectionThreshold: 0.2,
+  debugProtection: false,
+  disableConsoleOutput: true,
+  identifierNamesGenerator: 'hexadecimal',
+  renameGlobals: false,
+  renameProperties: false,
+  numbersToExpressions: true,
+  selfDefending: true,
+  splitStrings: true,
+  splitStringsChunkLength: 10,
+  stringArray: true,
+  stringArrayThreshold: 1,
+  stringArrayEncoding: ['rc4'],
+  stringArrayIndexShift: true,
+  stringArrayRotate: true,
+  stringArrayShuffle: true,
+  stringArrayWrappersCount: 2,
+  stringArrayWrappersChainedCalls: true,
+  stringArrayWrappersParametersMaxCount: 3,
+  stringArrayWrappersType: 'function',
+  stringArrayCallsTransform: true,
+  stringArrayCallsTransformThreshold: 0.5,
+  transformObjectKeys: true,
+  unicodeEscapeSequence: false
+};
 const obfuscatedAssets = new Map();
 function obfuscateJs(source) {
-  // hapus komentar lalu rapatkan spasi & baris kosong. Nggak nyentuh nama identifier
-  // supaya properti browser (event.target, select.options, dll) nggak rusak.
-  let minified = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(?<![:'"])\/\/[^\n]*/g, '');
-  minified = minified.replace(/\n\s*\n/g, '\n').replace(/^[ \t]+/gm, '').trim();
-  return minified;
+  return JavaScriptObfuscator.obfuscate(source, OBFUSCATOR_OPTIONS).getObfuscatedCode();
 }
 function getObfuscatedAsset(fileName) {
   if (obfuscatedAssets.has(fileName)) return obfuscatedAssets.get(fileName);
@@ -173,13 +209,61 @@ app.get('/apple-touch-icon.png', (request, response) => response.sendFile(path.j
 
 // ?v=hash di link css/js biar browser nggak nyangkut di file lama abis update
 const assetVersion = (() => {
-  const hash = require('crypto').createHash('sha256');
+  const hash = crypto.createHash('sha256');
   const assetFolder = path.join(VIEWS_FOLDER, 'assets');
   for (const fileName of fs.readdirSync(assetFolder).sort()) {
     if (/\.(css|js)$/.test(fileName)) hash.update(fs.readFileSync(path.join(assetFolder, fileName)));
   }
   return hash.digest('hex').slice(0, 10);
 })();
+// ---------- Verifikasi keamanan tiap buka web (Cloudflare Turnstile) ----------
+// Halaman web ditahan sampai lolos Turnstile. Abis lolos, server ngasih tiket yang cuma berlaku 30 detik,
+// ditandatangani pakai AUTH_SECRET biar nggak bisa dipalsuin. Tiketnya kepakai sekali buat buka halaman.
+const VERIFY_PASS_SECONDS = 30;
+function signVerifyPass(expiresAt) {
+  return crypto.createHmac('sha256', 'page-verify:' + (process.env.AUTH_SECRET || '')).update(String(expiresAt)).digest('base64url');
+}
+function hasVerifyPass(cookieHeader) {
+  const passMatch = cookieHeader.match(/(?:^|;\s*)yannz_verified=(\d+)\.([A-Za-z0-9_-]+)/);
+  if (!passMatch || Number(passMatch[1]) < Date.now()) return false;
+  const expectedSignature = Buffer.from(signVerifyPass(passMatch[1]));
+  const givenSignature = Buffer.from(passMatch[2]);
+  return expectedSignature.length === givenSignature.length && crypto.timingSafeEqual(expectedSignature, givenSignature);
+}
+function verifyPageHtml(hostName) {
+  const safeHostName = String(hostName || 'apiz2z.web.id').replace(/[^A-Za-z0-9.-]/g, '');
+  return `<!DOCTYPE html>
+<html lang="id" data-verify="${turnstileService.siteKey().replace(/[^A-Za-z0-9_-]/g, '')}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="robots" content="noindex">
+  <title>Bentar… · Yannz API</title>
+  <link rel="icon" href="/assets/favicon.png">
+  <link rel="stylesheet" href="/assets/style.css?v=${assetVersion}">
+  <script src="/assets/common.js?v=${assetVersion}" defer></script>
+</head>
+<body class="verify-page">
+  <main class="verify-wrap">
+    <div class="verify-brand"><img src="/assets/favicon.png" alt="" width="48" height="48"><span>${safeHostName}</span></div>
+    <h1>Melakukan verifikasi keamanan</h1>
+    <p class="verify-text">Situs web menggunakan layanan keamanan untuk melindungi dari bot jahat. Halaman ini ditampilkan selama kami memverifikasi bahwa Anda bukan bot.</p>
+    <div class="verify-box" data-part="verify-box"></div>
+    <p class="verify-message" data-part="verify-message" hidden></p>
+  </main>
+  <footer class="verify-footer"></footer>
+</body>
+</html>`;
+}
+app.post('/auth/verify', async (request, response) => {
+  const verifyResult = await turnstileService.verify(request.body && request.body.turnstileToken, (request.ip || '').replace(/^::ffff:/, '') || undefined);
+  if (!verifyResult.ok) return response.status(verifyResult.status).json({ success: false, error: verifyResult.error, message: verifyResult.message });
+  const expiresAt = Date.now() + VERIFY_PASS_SECONDS * 1000;
+  response.append('Set-Cookie', `yannz_verified=${expiresAt}.${signVerifyPass(expiresAt)}; Max-Age=${VERIFY_PASS_SECONDS}; Path=/; SameSite=Lax; Secure; HttpOnly`);
+  response.json({ success: true });
+});
+
 const pageCache = new Map();
 function sendPage(response, pageName, statusCode = 200) {
   if (!pageCache.has(pageName)) {
@@ -188,11 +272,18 @@ function sendPage(response, pageName, statusCode = 200) {
     pageCache.set(pageName, pageHtml);
   }
   let pageHtml = pageCache.get(pageName);
-  // animasi pembuka: diputar lagi kalau udah lewat 10 detik dari animasi terakhir (cookie hangus sendiri setelah 10 detik).
+  const cookieHeader = response.req.headers.cookie || '';
+  // Buka web = animasi pembuka diputar: diputar lagi kalau udah lewat 10 detik dari animasi terakhir (cookie hangus sendiri setelah 10 detik).
   // Nilainya "2" supaya cookie lama "1" (yang berlaku sampai browser ditutup) nggak bikin animasi ketahan.
-  if (!['404', 'maintenance'].includes(pageName) && !/(?:^|;\s*)yannz_intro=2/.test(response.req.headers.cookie || '')) {
+  const isOpening = !['404', 'maintenance'].includes(pageName) && !/(?:^|;\s*)yannz_intro=2/.test(cookieHeader);
+  // Tiap buka web harus lolos verifikasi keamanan dulu (endpoint /api nggak kena)
+  if (isOpening && turnstileService.isEnabled() && !hasVerifyPass(cookieHeader)) {
+    return response.status(200).set('Cache-Control', 'no-store').type('html').send(verifyPageHtml(response.req.hostname));
+  }
+  if (isOpening) {
     pageHtml = pageHtml.replace('<html lang="id">', '<html lang="id" class="intro">');
     response.append('Set-Cookie', 'yannz_intro=2; Max-Age=10; Path=/; SameSite=Lax; Secure; HttpOnly');
+    response.append('Set-Cookie', 'yannz_verified=; Max-Age=0; Path=/; SameSite=Lax; Secure; HttpOnly');
   }
   response.status(statusCode).set('Cache-Control', 'no-store').type('html').send(pageHtml);
 }

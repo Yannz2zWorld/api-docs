@@ -117,6 +117,10 @@ window.YannApi = (function () {
     // 404 & maintenance
     'Halamannya nggak ada': "This page doesn't exist", 'Link-nya salah atau udah dihapus.': 'The link is wrong or was removed.',
     'Lagi Maintenance, server badmood': 'Under maintenance, the server is in a bad mood',
+    'Melakukan verifikasi keamanan': 'Performing security verification',
+    'Situs web menggunakan layanan keamanan untuk melindungi dari bot jahat. Halaman ini ditampilkan selama kami memverifikasi bahwa Anda bukan bot.':
+      'This website uses a security service to protect against malicious bots. This page is shown while we verify you are not a bot.',
+    'Verifikasi keamanan lagi nggak bisa dimuat. Coba muat ulang halaman ya.': "The security check couldn't load. Please reload the page.",
     // pesan dari server
     'API key harus 8–40 karakter, cuma huruf, angka, - dan _.': 'The API key must be 8–40 characters: letters, numbers, - and _ only.',
     'API key itu udah pernah dipakai. Coba yang lain.': 'That API key was already used. Try another one.',
@@ -303,6 +307,8 @@ window.YannApi = (function () {
 
   // tombol EN / Indo: di topbar kalau ada, kalau nggak (login, 404) nempel di pojok kanan atas
   function addLanguageSwitch() {
+    // halaman verifikasi keamanan dibiarin polos, tanpa tombol bahasa
+    if (document.documentElement.dataset.verify) return;
     const languageSwitch = document.createElement('div');
     languageSwitch.className = 'language-switch';
     languageSwitch.setAttribute('role', 'group');
@@ -468,6 +474,37 @@ window.YannApi = (function () {
     const logoutResult = await request('/auth/logout', { method: 'POST' });
     if (!logoutResult.ok) return showToast(logoutResult.data.message || 'Gagal keluar. Coba lagi ya.');
     location.href = '/';
+  }
+
+  // Halaman verifikasi keamanan (tiap buka web): Cloudflare Turnstile dicek server,
+  // lolos -> server ngasih tiket -> halaman aslinya dimuat ulang.
+  const verifySiteKey = document.documentElement.dataset.verify;
+  if (verifySiteKey) {
+    const verifyBox = document.querySelector('[data-part="verify-box"]');
+    const verifyMessage = document.querySelector('[data-part="verify-message"]');
+    const showVerifyMessage = (messageText) => {
+      verifyMessage.textContent = messageText;
+      verifyMessage.hidden = !messageText;
+    };
+    window.onVerifyReady = function () {
+      window.turnstile.render(verifyBox, {
+        sitekey: verifySiteKey,
+        theme: 'dark',
+        language: 'id',
+        callback: async (turnstileToken) => {
+          showVerifyMessage('');
+          const verifyResult = await request('/auth/verify', { method: 'POST', body: { turnstileToken } });
+          if (verifyResult.ok) return location.reload();
+          showVerifyMessage(verifyResult.data.message || 'Verifikasi keamanan gagal atau udah kedaluwarsa. Coba lagi ya.');
+          window.turnstile.reset(verifyBox);
+        },
+        'error-callback': () => showVerifyMessage('Verifikasi keamanan lagi nggak bisa dimuat. Coba muat ulang halaman ya.')
+      });
+    };
+    const turnstileScript = document.createElement('script');
+    turnstileScript.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onVerifyReady';
+    turnstileScript.async = true;
+    document.head.appendChild(turnstileScript);
   }
 
   // Animasi masuk 5 detik: alamat API diketik, respon JSON muncul baris per baris, lalu logo + judul.
