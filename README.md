@@ -99,6 +99,8 @@ Daftar endpoint di Docs dan Panel diurutkan A–Z (kategori, lalu nama).
 **Apikey sumber belum premium**: role apikey kyzz & daftar endpoint premium kyzz dicek tiap 30 menit (`lib/kyzzProxy.js`).
 Endpoint yang butuh role lebih tinggi disembunyiin dari Docs dan dijawab 503 "lagi nggak tersedia"; begitu apikey kyzz naik, kebuka sendiri.
 Di Panel ditandai "Butuh apikey premium di sumber". Error dari sumber dijawab singkat tanpa detail (lihat Kesehatan API).
+Fitur sama yang path-nya beda jauh (misal `/api/news/cuaca` kyzz & `/api/information/cuaca` nexray) disatukan lewat `SAME_FEATURE_PATHS`,
+jadi saling cadangan. `EXTRA_FALLBACK_PATHS` = cadangan dari fitur lain (YouTube MP4 → AIO kyzz) kalau semua clone-nya gagal.
 Kategori yang mirip digabung lewat `CATEGORY_MERGES` di `services/endpointService.js` (misal Anime Hen → Anime, Ephoto/Textpro/Canvas → Maker).
 
 **Kesehatan API** (Dev Panel → tab "Kesehatan API", `services/healthService.js`, tabel `endpoint_health` dari `migrations/033_endpoint_health.sql`):

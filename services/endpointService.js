@@ -115,6 +115,26 @@ const SOURCE_ORDER = ['local', 'nexray', 'theresav', 'kyzz', 'pitucode'];
 const CATEGORY_ALIASES = { download: 'downloader', game: 'games', news: 'berita' };
 // fitur sama, nama beda
 const NAME_ALIASES = { yts: 'youtube', npm: 'npmjs', lirik: 'lyrics', cnbc: 'cnbcindonesia', hdvid: 'hdvideo', duckai: 'duck' };
+// fitur sama tapi path-nya beda jauh (beda kategori): path -> path utamanya. Jadi saling cadangan & cuma tampil 1 di Docs.
+const SAME_FEATURE_PATHS = {
+  '/api/manga/komiku/search': '/api/anime/komiku/search',
+  '/api/news/cuaca': '/api/information/cuaca',
+  '/api/news/gempa': '/api/information/gempa',
+  '/api/islamic/jadwal-sholat': '/api/information/jadwalsholat',
+  '/api/canvas/fake-dana': '/api/maker/fakedana',
+  '/api/canvas/pak-ustadz': '/api/maker/ustadz',
+  '/api/tools/nik': '/api/tools/nikparse',
+  '/api/cecan/China': '/api/random/cecan/china',
+  '/api/cecan/Indonesia': '/api/random/cecan/indonesia',
+  '/api/cecan/Japan': '/api/random/cecan/japan',
+  '/api/cecan/Korea': '/api/random/cecan/korea',
+  '/api/cecan/Thailand': '/api/random/cecan/thailand',
+  '/api/cecan/Vietnam': '/api/random/cecan/vietnam'
+};
+// cadangan terakhir dari fitur lain yang bisa ngerjain hal yang sama (tetap tampil sendiri di Docs)
+const EXTRA_FALLBACK_PATHS = {
+  '/api/downloader/ytmp4': ['/api/download/aio']
+};
 const PARAMETER_ALIASES = [
   ['q', 'query', 'text', 'search', 'keyword', 'prompt', 'message', 'pesan', 'question', 'ask'],
   ['url', 'link', 'videourl', 'video_url']
@@ -124,7 +144,8 @@ const cloneGroups = new Map();
 // contoh: /api/ai/gemini & /api/ai/gemini-v2, /api/berita/cnn & /api/news/cnn,
 // /api/downloader/v1/instagram & /api/download/instagram -> kunci sama
 function readCloneKey(endpoint) {
-  const pathParts = endpoint.path.replace(/-v\d+$/, '').split('/').slice(2).filter((pathPart) => !/^v\d+$/i.test(pathPart));
+  const mainPath = SAME_FEATURE_PATHS[endpoint.path] || endpoint.path;
+  const pathParts = mainPath.replace(/-v\d+$/, '').split('/').slice(2).filter((pathPart) => !/^v\d+$/i.test(pathPart));
   const categoryPart = String(pathParts.shift() || '').toLowerCase();
   const namePart = pathParts.join('').toLowerCase().replace(/[^a-z0-9]/g, '');
   return (CATEGORY_ALIASES[categoryPart] || categoryPart) + '/' + (NAME_ALIASES[namePart] || namePart);
@@ -176,7 +197,8 @@ function mapValuesForClone(givenValues, cloneEndpoint) {
 // coba clone satu-satu. Clone yang dihapus / rank-nya lebih tinggi dari endpoint asal dilewati.
 async function runClones(endpoint, requiredTier, givenValues, request) {
   const settingMap = await readEndpointSettings();
-  for (const cloneEndpoint of cloneGroups.get(readCloneKey(endpoint)) || []) {
+  const extraFallbacks = (EXTRA_FALLBACK_PATHS[endpoint.path] || []).map((fallbackPath) => loadedEndpoints.find((loadedEndpoint) => loadedEndpoint.path === fallbackPath)).filter(Boolean);
+  for (const cloneEndpoint of [...(cloneGroups.get(readCloneKey(endpoint)) || []), ...extraFallbacks]) {
     if (cloneEndpoint === endpoint) continue;
     const cloneSettingRow = settingMap.get(cloneEndpoint.path);
     if (cloneSettingRow && cloneSettingRow.deleted) continue;
