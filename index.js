@@ -111,7 +111,13 @@ function sendPage(response, pageName, statusCode = 200) {
       .replace(/(["'])(\/assets\/[A-Za-z0-9._-]+\.(?:css|js))\1/g, `$1$2?v=${assetVersion}$1`);
     pageCache.set(pageName, pageHtml);
   }
-  response.status(statusCode).set('Cache-Control', 'no-store').type('html').send(pageCache.get(pageName));
+  let pageHtml = pageCache.get(pageName);
+  // Animasi pembuka cuma sekali per sesi browser (cookie tanpa masa berlaku = hilang saat browser ditutup).
+  if (!/(?:^|;\s*)yannz_intro=1/.test(response.req.headers.cookie || '')) {
+    pageHtml = pageHtml.replace('<html lang="id">', '<html lang="id" class="intro">');
+    response.append('Set-Cookie', 'yannz_intro=1; Path=/; SameSite=Lax; Secure; HttpOnly');
+  }
+  response.status(statusCode).set('Cache-Control', 'no-store').type('html').send(pageHtml);
 }
 
 // ---------- Kesehatan server ----------

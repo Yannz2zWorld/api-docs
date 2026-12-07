@@ -20,7 +20,9 @@
   YannApi.startPresence();
 
   YannApi.request('/api/endpoints').then((endpointResult) => {
-    document.querySelector('[data-part="endpoint-count"]').textContent = endpointResult.ok ? endpointResult.data.total : 0;
+    const endpointCountElement = document.querySelector('[data-part="endpoint-count"]');
+    endpointCountElement.textContent = endpointResult.ok ? endpointResult.data.total : 0;
+    YannApi.countUp(endpointCountElement.closest('p'));
   });
 
   async function loadPremium() {

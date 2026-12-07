@@ -116,7 +116,7 @@
     orderSection.dataset.orderId = order.orderId;
     stopTimers();
     if (order.status === 'paid') {
-      orderSection.innerHTML = `<div class="qris-box"><div class="status-code">✓</div><h2 class="section-title">Pembayaran masuk!</h2><p class="muted">${YannApi.escapeText(order.packageName)} udah aktif. Makasih ya.</p></div>`;
+      orderSection.innerHTML = `<div class="qris-box"><div class="paid-stamp"><svg viewBox="0 0 52 52" aria-hidden="true"><path d="M12 27 l9 9 l19 -20"/></svg></div><h2 class="section-title">Pembayaran masuk!</h2><p class="muted">${YannApi.escapeText(order.packageName)} udah aktif. Makasih ya.</p></div>`;
       return;
     }
     if (order.status === 'expired') {
@@ -124,7 +124,7 @@
       return;
     }
     if (order.status === 'checking') {
-      orderSection.innerHTML = '<div class="qris-box"><h2 class="section-title">Bukti udah dikirim</h2><p class="muted">Tunggu bentar ya, lagi dicek. Kalau udah diterima, Premium langsung aktif.</p></div>';
+      orderSection.innerHTML = '<div class="qris-box"><h2 class="section-title"><span class="pulse-dot"></span>Bukti udah dikirim</h2><p class="muted">Tunggu bentar ya, lagi dicek. Kalau udah diterima, Premium langsung aktif.</p></div>';
       checkTimer = setInterval(() => { if (document.visibilityState === 'visible') checkOrder(order.orderId, false); }, 15000);
       return;
     }
@@ -140,7 +140,7 @@
         ${isAutomatic ? '' : '<div class="muted small-text">Transfer pas sesuai nominal di atas, biar gampang dicek.</div>'}
         <div class="small-text" data-part="countdown"></div>
         ${isAutomatic
-          ? '<div class="row"><button type="button" class="button small" data-action="check-order">Udah bayar? Cek di sini</button></div><div class="muted small-text">Statusnya juga dicek sendiri tiap beberapa detik.</div>'
+          ? '<div class="row"><button type="button" class="button small" data-action="check-order">Udah bayar? Cek di sini</button></div><div class="muted small-text"><span class="pulse-dot"></span>Nunggu pembayaran, dicek sendiri tiap beberapa detik.</div>'
           : proofForm()}
       </div>`;
     function refreshCountdown() {

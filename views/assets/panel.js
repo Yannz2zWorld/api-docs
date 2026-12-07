@@ -16,8 +16,24 @@
   const loadedTabs = new Set();
 
   // ---------- Tab ----------
+  // Penanda kuning yang meluncur ke tab aktif.
+  const tabContainer = document.querySelector('.tabs');
+  const tabIndicator = document.createElement('span');
+  tabIndicator.className = 'tab-indicator';
+  tabContainer.prepend(tabIndicator);
+  tabContainer.classList.add('has-indicator');
+  function moveTabIndicator() {
+    const activeButton = tabContainer.querySelector('button.active');
+    if (!activeButton) return;
+    tabIndicator.style.width = activeButton.offsetWidth + 'px';
+    tabIndicator.style.height = activeButton.offsetHeight + 'px';
+    tabIndicator.style.transform = `translate(${activeButton.offsetLeft}px, ${activeButton.offsetTop}px)`;
+  }
+  window.addEventListener('resize', moveTabIndicator);
+
   function openTab(tabName) {
     for (const tabButton of document.querySelectorAll('[data-tab]')) tabButton.classList.toggle('active', tabButton.dataset.tab === tabName);
+    moveTabIndicator();
     for (const panelElement of document.querySelectorAll('[data-panel]')) panelElement.hidden = panelElement.dataset.panel !== tabName;
     history.replaceState(null, '', '#' + tabName);
     if (tabName === 'summary') loadSummary();
@@ -53,6 +69,7 @@
     ];
     findPart('stats').innerHTML = statTiles.map(([labelText, numberValue]) =>
       `<div class="tile"><div class="stat-number">${Number(numberValue) || 0}</div><div class="stat-label">${labelText}</div></div>`).join('');
+    YannApi.countUp(findPart('stats'));
     findPart('maintenance-state').innerHTML = summary.maintenance.enabled
       ? '<span class="badge danger">Maintenance aktif</span>'
       : '<span class="badge good">Web normal</span>';
@@ -195,6 +212,7 @@
       ['Lunas', premiumData.income.paidCount],
       ['Perlu dicek', premiumData.income.checkingCount]
     ].map(([labelText, valueText]) => `<div class="tile"><div class="stat-number">${YannApi.escapeText(valueText)}</div><div class="stat-label">${labelText}</div></div>`).join('');
+    YannApi.countUp(findPart('income'));
     renderReviewList(premiumData.orders);
     for (const fieldName of ['gopayNumber', 'gopayName', 'danaNumber', 'danaName']) paymentSettingsForm.elements[fieldName].value = premiumData.paymentSettings[fieldName];
     renderQrisManualPreview(premiumData.paymentSettings);
@@ -212,7 +230,7 @@
           <div class="activity">
             <span><b>${YannApi.escapeText(order.packageName)}</b> · ${METHOD_NAMES[order.method]} · ${formatRupiah(order.total)}<br>
               <span class="muted small-text">${YannApi.escapeText(order.email)} · ${YannApi.escapeText(order.orderId)} · ${YannApi.timeAgo(order.createdAt)}</span></span>
-            <span class="badge ${STATUS_BADGES[order.status]}">${STATUS_NAMES[order.status]}</span>
+            <span class="badge ${STATUS_BADGES[order.status]}">${order.status === 'checking' ? '<span class="pulse-dot"></span>' : ''}${STATUS_NAMES[order.status]}</span>
           </div>`).join('')
       : '<div class="empty">Belum ada pesanan.</div>';
   }

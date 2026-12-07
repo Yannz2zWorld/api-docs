@@ -99,7 +99,7 @@ window.YannApi = (function () {
       findPart('battery').textContent = batteryText(battery);
       const batteryFill = findPart('battery-fill');
       batteryFill.style.width = battery ? `${battery.level}%` : '0';
-      batteryFill.className = 'battery-fill' + (battery && battery.level <= 20 ? ' low' : battery && battery.level <= 50 ? ' medium' : '');
+      batteryFill.className = 'battery-fill' + (battery && battery.level <= 20 ? ' low' : battery && battery.level <= 50 ? ' medium' : '') + (battery && battery.charging ? ' charging' : '');
     }
     function refreshConnection() {
       findPart('connection').textContent = connectionText();
@@ -133,6 +133,10 @@ window.YannApi = (function () {
     }
     toastElement.textContent = messageText;
     toastElement.hidden = false;
+    // Ulang animasi masuk tiap ada toast baru.
+    toastElement.classList.remove('show');
+    void toastElement.offsetWidth;
+    toastElement.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toastElement.hidden = true; }, 2600);
   }
@@ -195,8 +199,34 @@ window.YannApi = (function () {
     return canvas.toDataURL('image/jpeg', 0.85);
   }
 
+  // Angka di .stat-number (dan elemen lain yang dikasih) naik dari 0 ke nilainya.
+  // Teks kayak "Rp10.000" atau "12" dibaca: awalan, angka (titik ribuan), akhiran.
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function countUp(containerElement) {
+    if (!containerElement || reduceMotion) return;
+    const numberElements = containerElement.matches('.stat-number, [data-count-up]')
+      ? [containerElement]
+      : containerElement.querySelectorAll('.stat-number, [data-count-up]');
+    for (const numberElement of numberElements) {
+      const numberParts = numberElement.textContent.trim().match(/^(\D*)([\d.]+)(\D*)$/);
+      if (!numberParts) continue;
+      const [, prefixText, digitText, suffixText] = numberParts;
+      const targetNumber = Number(digitText.replace(/\./g, ''));
+      if (!targetNumber) continue;
+      const startTime = performance.now();
+      const durationMilliseconds = 700;
+      function drawFrame(now) {
+        const progress = Math.min(1, (now - startTime) / durationMilliseconds);
+        const easedProgress = 1 - Math.pow(1 - progress, 3);
+        numberElement.textContent = prefixText + Math.round(targetNumber * easedProgress).toLocaleString('id-ID') + suffixText;
+        if (progress < 1) requestAnimationFrame(drawFrame);
+      }
+      requestAnimationFrame(drawFrame);
+    }
+  }
+
   return {
-    readImageForUpload,
+    readImageForUpload, countUp,
     request, escapeText, countryName, locationText, formatTime, timeAgo, readBattery, batteryText,
     renderInfoCards, startPresence, showToast, logout, setupTopbar, showAnnouncement
   };

@@ -282,4 +282,99 @@ footer.footer a { color: var(--ink-soft); margin: 0 6px; }
   .tabs button { font-size: 13px; }
   .section { padding: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* ---------- Animasi ----------
+   Cuma transform/opacity (plus clip-path/stroke sekali jalan) biar enteng di HP.
+   Semua mati kalau HP pakai "kurangi animasi". */
+
+/* 1. Pembuka: kotak kuning "dicap", sekali per sesi (class "intro" dari server) */
+html.intro::before {
+  content: ''; position: fixed; inset: 0; z-index: 100; background: var(--paper);
+  animation: intro-cover 1s ease forwards; pointer-events: none;
+}
+html.intro::after {
+  content: 'Yannz API'; position: fixed; left: 50%; top: 50%; z-index: 101; pointer-events: none;
+  font: 700 22px/1 'Inter', system-ui, sans-serif; padding: 14px 20px;
+  background: var(--accent); border: var(--border); box-shadow: var(--shadow);
+  animation: intro-stamp 1s cubic-bezier(.2, 1.4, .4, 1) forwards;
+}
+@keyframes intro-cover { 0%, 60% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes intro-stamp {
+  0% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+  30% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  65% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(0.9); opacity: 0; visibility: hidden; }
+}
+/* Animasi masuk nunggu pembuka selesai */
+:root { --enter-delay: 0s; }
+html.intro { --enter-delay: 0.7s; }
+
+/* 2. Grid latar kebuka dari atas ke bawah */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; background: var(--paper);
+  transform-origin: bottom; animation: grid-reveal 0.7s ease-out var(--enter-delay) both; pointer-events: none;
+}
+@keyframes grid-reveal { from { transform: scaleY(1); } to { transform: scaleY(0); } }
+
+/* 3. Topbar turun dan mantul dikit */
+.topbar { animation: drop-in 0.5s cubic-bezier(.2, 1.4, .4, 1) var(--enter-delay) both; }
+@keyframes drop-in { from { transform: translateY(-120%); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* 4 + 5. Kartu naik satu-satu, bayangannya "jatuh" belakangan */
+main > *, .info-cards > * { animation: rise-in 0.45s ease var(--enter-delay) both; }
+main > .card, .info-cards > .card, .login-wrap > .card { animation: rise-in 0.45s ease both, shadow-drop 0.3s ease both; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes shadow-drop { from { box-shadow: 0 0 0 var(--ink); } to { box-shadow: var(--shadow); } }
+main > :nth-child(1) { animation-delay: calc(var(--enter-delay) + 0.08s), calc(var(--enter-delay) + 0.5s); }
+main > :nth-child(2) { animation-delay: calc(var(--enter-delay) + 0.14s), calc(var(--enter-delay) + 0.56s); }
+main > :nth-child(3) { animation-delay: calc(var(--enter-delay) + 0.20s), calc(var(--enter-delay) + 0.62s); }
+main > :nth-child(4) { animation-delay: calc(var(--enter-delay) + 0.26s), calc(var(--enter-delay) + 0.68s); }
+main > :nth-child(5) { animation-delay: calc(var(--enter-delay) + 0.32s), calc(var(--enter-delay) + 0.74s); }
+main > :nth-child(n+6) { animation-delay: calc(var(--enter-delay) + 0.38s), calc(var(--enter-delay) + 0.8s); }
+.info-cards > :nth-child(2) { animation-delay: calc(var(--enter-delay) + 0.06s), calc(var(--enter-delay) + 0.46s); }
+.info-cards > :nth-child(3) { animation-delay: calc(var(--enter-delay) + 0.12s), calc(var(--enter-delay) + 0.52s); }
+.info-cards > :nth-child(4) { animation-delay: calc(var(--enter-delay) + 0.18s), calc(var(--enter-delay) + 0.58s); }
+.info-cards > :nth-child(1) { animation-delay: calc(var(--enter-delay) + 0s), calc(var(--enter-delay) + 0.4s); }
+
+/* 6. Judul muncul kayak diketik */
+main h1 { width: fit-content; max-width: 100%; animation: type-in 0.7s steps(14) calc(var(--enter-delay) + 0.2s) both; }
+@keyframes type-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* 7. Tombol: udah ada di .button:active (turun 2px, bayangan hilang). Biar halus: */
+.button { transition: transform 0.08s ease, box-shadow 0.08s ease; }
+
+/* 8. Kartu/tile yang bisa diklik geser dikit pas hover */
+a.tile, button.tile, .quick-links a, .package-card { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+a.tile:hover, button.tile:hover, .quick-links a:hover, .package-card:hover { transform: translate(-2px, -2px); box-shadow: var(--shadow); }
+
+/* 9. Penanda tab Dev Panel meluncur (posisinya diatur panel.js) */
+.tabs { position: relative; }
+.tabs .tab-indicator { position: absolute; left: 0; top: 0; background: var(--accent); z-index: 0; transition: transform 0.25s cubic-bezier(.3, 1.3, .5, 1), width 0.25s ease, height 0.25s ease; pointer-events: none; }
+.tabs.has-indicator button { position: relative; z-index: 1; }
+.tabs.has-indicator button.active { background: transparent; }
+
+/* 10. Isi tab / isi baru masuk pelan */
+[data-panel]:not([hidden]), [data-part="order"]:not([hidden]), .method-picker:not([hidden]) { animation: rise-in 0.3s ease both; }
+
+/* 12. Baterai lagi dicas: kedip pelan */
+.battery-fill.charging { animation: charging-blink 1.4s ease-in-out infinite; }
+@keyframes charging-blink { 50% { opacity: 0.45; } }
+
+/* 13. Toast muncul dari bawah */
+.toast.show { animation: toast-in 0.35s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes toast-in { from { transform: translate(-50%, 140%); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+
+/* 14. Titik berdenyut buat status yang lagi nunggu */
+.pulse-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; background: var(--good); border: 1px solid var(--ink); border-radius: 50%; vertical-align: middle; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.6); opacity: 0.5; } }
+
+/* 15. Pembayaran berhasil: kotak hijau dicap, centang tergambar */
+.paid-stamp { width: 84px; height: 84px; display: grid; place-items: center; background: var(--good-soft); border: var(--border); box-shadow: var(--shadow); animation: stamp-in 0.4s cubic-bezier(.2, 1.4, .4, 1) both; }
+.paid-stamp svg { width: 54px; height: 54px; fill: none; stroke: var(--good); stroke-width: 6; stroke-linecap: square; }
+.paid-stamp path { stroke-dasharray: 48; stroke-dashoffset: 48; animation: draw-check 0.45s ease 0.3s forwards; }
+@keyframes stamp-in { from { transform: scale(1.6) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes draw-check { to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  html.intro::before, html.intro::after, body::before { display: none; }
+}
