@@ -8,7 +8,9 @@ const { query } = require('../lib/db');
 
 const SKIPPED_SOURCES = ['kyzz'];
 const CHECK_TIMEOUT_MS = 15000;
-const CHECK_CONCURRENCY = 8;
+// sedikit-sedikit + ada jeda, biar sumber (nexray) nggak nolak karena kebanyakan request (429/403)
+const CHECK_CONCURRENCY = 2;
+const GROUP_PAUSE_MS = 1500;
 // 1 batch maksimal segini lama, biar function Vercel nggak kena batas waktu. Sisanya lanjut di batch berikutnya.
 const BATCH_TIME_BUDGET_MS = 40000;
 const MESSAGE_MAX_LENGTH = 300;
@@ -99,6 +101,7 @@ async function runCheckBatch(endpoints, runStartedAt) {
     const groupResults = await Promise.all(endpointGroup.map(checkEndpoint));
     for (const checkResult of groupResults) await saveCheckResult(checkResult);
     checkedCount += endpointGroup.length;
+    if (checkedCount < waitingEndpoints.length) await new Promise((resolve) => setTimeout(resolve, GROUP_PAUSE_MS));
   }
   return { checked: checkedCount, remaining: waitingEndpoints.length - checkedCount };
 }
