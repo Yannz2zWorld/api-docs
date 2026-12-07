@@ -1,11 +1,12 @@
 'use strict';
-// API Dev Panel (khusus OWNER_EMAIL): ringkasan, user, endpoint, setelan.
+// API Dev Panel (khusus OWNER_EMAIL, sekaligus akun CS): ringkasan, user + support, aktivitas, endpoint, setelan.
 const express = require('express');
 const { query } = require('../lib/db');
 const userService = require('../services/userService');
 const auditService = require('../services/auditService');
 const maintenanceService = require('../services/maintenanceService');
 const endpointService = require('../services/endpointService');
+const premiumService = require('../services/premiumService');
 const { apiNeedsOwner } = require('../lib/session');
 const { readVisitorIp } = require('../lib/visitor');
 
@@ -16,6 +17,62 @@ router.use('/panel/api', apiNeedsOwner, (request, response, next) => {
 });
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const USERS_PER_PAGE = 50;
+const ACTIVITY_PER_PAGE = 50;
+const LATEST_ACTIVITY_LIMIT = 100;
+const ONLINE_MINUTES = 5;
+// kolom user yang dipakai daftar & detail
+const USER_SELECT = `SELECT id, public_id, google_id, (password_hash IS NOT NULL) AS has_password, email, name, picture, status,
+              created_at, last_seen_at, last_ip, last_country, last_region, last_battery_level, last_battery_charging,
+              tier, tier_expires_at, permanent_tier,
+              CASE WHEN last_usage_reset = timezone('Asia/Jakarta', NOW())::date THEN daily_usage ELSE 0 END AS usage_today,
+              (last_seen_at > NOW() - make_interval(mins => ${ONLINE_MINUTES})) AS is_online
+         FROM users`;
+// filter daftar user. premium = punya rank permanen, atau rank 30 hari yang masih jalan
+const USER_FILTERS = {
+  all: 'TRUE',
+  premium: `(permanent_tier IS NOT NULL OR (tier IN ('PREMIUM', 'SULTAN', 'SEPUH', 'FREEDOM') AND (tier_expires_at IS NULL OR tier_expires_at > NOW())))`,
+  online: `last_seen_at > NOW() - make_interval(mins => ${ONLINE_MINUTES})`,
+  banned: `status = 'banned'`
+};
+
+function sendBadRequest(response, messageText) {
+  return response.status(400).json({ success: false, error: 'BAD_REQUEST', message: messageText });
+}
+
+// user target buat aksi support. Akun developer nggak bisa diutak-atik.
+async function readSupportTarget(request, response) {
+  const userId = request.params.userId;
+  if (!UUID_PATTERN.test(userId)) { sendBadRequest(response, 'ID user-nya nggak valid.'); return null; }
+  const [targetUser] = await query('SELECT id, email FROM users WHERE id = $1', [userId]);
+  if (!targetUser) { response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'User-nya nggak ketemu.' }); return null; }
+  if (userService.isOwnerEmail(targetUser.email)) {
+    response.status(400).json({ success: false, error: 'OWNER_LOCKED', message: 'Akun developer udah kebuka semua, nggak perlu diubah.' });
+    return null;
+  }
+  return targetUser;
+}
+
+function writeSupportAudit(request, action, targetUser, metadata) {
+  return auditService.writeAudit({
+    actorUserId: request.account.id, action, targetType: 'user', targetId: targetUser.id,
+    metadata: { email: targetUser.email, ...metadata }, ipAddress: readVisitorIp(request)
+  }).catch(() => {});
+}
+
+function describeActivityRow(activityRow) {
+  return {
+    id: activityRow.id,
+    action: activityRow.action,
+    email: activityRow.actor_email || '-',
+    targetEmail: activityRow.target_email || '',
+    targetType: activityRow.target_type || '',
+    targetId: activityRow.target_id || '',
+    metadata: activityRow.metadata || {},
+    ip: activityRow.ip_address || '',
+    at: activityRow.created_at
+  };
+}
 
 function describeUserRow(userRow) {
   return {
@@ -32,6 +89,9 @@ function describeUserRow(userRow) {
     ip: userRow.last_ip,
     country: userRow.last_country,
     region: userRow.last_region,
+    isOnline: userRow.is_online === true,
+    premium: premiumService.readPremiumState(userRow),
+    usageToday: Number(userRow.usage_today || 0),
     battery: userRow.last_battery_level === null || userRow.last_battery_level === undefined
       ? null
       : { level: Number(userRow.last_battery_level), charging: userRow.last_battery_charging === true }
@@ -74,19 +134,160 @@ router.get('/panel/api/summary', async (request, response, next) => {
   }
 });
 
+// semua user, 50 per halaman (offset), bisa cari & filter
 router.get('/panel/api/users', async (request, response, next) => {
   try {
     const searchText = String(request.query.search || '').trim().slice(0, 100);
+    const filterName = Object.hasOwn(USER_FILTERS, request.query.filter) ? request.query.filter : 'all';
+    const pageOffset = Math.max(0, Math.min(Number.parseInt(request.query.offset, 10) || 0, 1000000));
+    const searchCondition = `($1 = '' OR email ILIKE '%' || $1 || '%' OR name ILIKE '%' || $1 || '%' OR public_id::text = $1 OR id::text = $1)`;
     const userRows = await query(
-      `SELECT id, public_id, google_id, (password_hash IS NOT NULL) AS has_password, email, name, picture, status,
-              created_at, last_seen_at, last_ip, last_country, last_region, last_battery_level, last_battery_charging
-         FROM users
-        WHERE $1 = '' OR email ILIKE '%' || $1 || '%' OR name ILIKE '%' || $1 || '%' OR public_id::text = $1
+      `${USER_SELECT}
+        WHERE ${searchCondition} AND ${USER_FILTERS[filterName]}
         ORDER BY last_seen_at DESC NULLS LAST, created_at DESC
-        LIMIT 100`,
-      [searchText]
+        LIMIT $2 OFFSET $3`,
+      [searchText, USERS_PER_PAGE + 1, pageOffset]
     );
-    response.json({ success: true, users: userRows.map(describeUserRow) });
+    const [countRow] = await query(`SELECT count(*)::int AS total FROM users WHERE ${searchCondition} AND ${USER_FILTERS[filterName]}`, [searchText]);
+    response.json({
+      success: true,
+      total: countRow.total,
+      hasMore: userRows.length > USERS_PER_PAGE,
+      users: userRows.slice(0, USERS_PER_PAGE).map(describeUserRow)
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// detail 1 user buat CS: data akun, rank, jatah hari ini, pesanan
+router.get('/panel/api/users/:userId', async (request, response, next) => {
+  try {
+    if (!UUID_PATTERN.test(request.params.userId)) return sendBadRequest(response, 'ID user-nya nggak valid.');
+    const [userRow] = await query(`${USER_SELECT} WHERE id = $1`, [request.params.userId]);
+    if (!userRow) return response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'User-nya nggak ketemu.' });
+    response.json({ success: true, user: describeUserRow(userRow), orders: await premiumService.listUserOrders(userRow.id, 30) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// semua riwayat aktivitas 1 user, dari yang paling baru sampai yang paling lama (50 per halaman).
+// Termasuk aksi CS ke user itu & pesanan-pesanan dia.
+router.get('/panel/api/users/:userId/activity', async (request, response, next) => {
+  try {
+    const userId = request.params.userId;
+    if (!UUID_PATTERN.test(userId)) return sendBadRequest(response, 'ID user-nya nggak valid.');
+    const beforeAt = request.query.beforeAt && !Number.isNaN(Date.parse(request.query.beforeAt)) ? new Date(request.query.beforeAt).toISOString() : null;
+    const beforeId = UUID_PATTERN.test(String(request.query.beforeId || '')) ? request.query.beforeId : null;
+    const activityRows = await query(
+      `SELECT audit_logs.id, audit_logs.action, audit_logs.target_type, audit_logs.target_id, audit_logs.metadata,
+              host(audit_logs.ip_address) AS ip_address, audit_logs.created_at, actor.email AS actor_email
+         FROM audit_logs LEFT JOIN users actor ON actor.id = audit_logs.actor_user_id
+        WHERE (audit_logs.actor_user_id = $1
+               OR (audit_logs.target_type = 'user' AND audit_logs.target_id = $1::text)
+               OR (audit_logs.target_type = 'order' AND audit_logs.target_id IN (SELECT id FROM premium_orders WHERE user_id = $1)))
+          AND ($2::timestamptz IS NULL OR (audit_logs.created_at, audit_logs.id) < ($2::timestamptz, COALESCE($3::uuid, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)))
+        ORDER BY audit_logs.created_at DESC, audit_logs.id DESC
+        LIMIT $4`,
+      [userId, beforeAt, beforeId, ACTIVITY_PER_PAGE + 1]
+    );
+    const pageRows = activityRows.slice(0, ACTIVITY_PER_PAGE);
+    const lastRow = pageRows[pageRows.length - 1];
+    response.json({
+      success: true,
+      activity: pageRows.map(describeActivityRow),
+      next: activityRows.length > ACTIVITY_PER_PAGE && lastRow ? { beforeAt: new Date(lastRow.created_at).toISOString(), beforeId: lastRow.id } : null
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Add plan manual (misal udah bayar tapi plan nggak muncul). durationDays kosong + permanent = permanen.
+router.post('/panel/api/users/:userId/plan', async (request, response, next) => {
+  try {
+    const planInput = request.body || {};
+    const supportReason = String(planInput.reason || '').trim().slice(0, 200);
+    if (!premiumService.PACKAGE_TIERS.includes(planInput.tier)) return sendBadRequest(response, 'Pilih rank-nya dulu.');
+    const isPermanent = planInput.permanent === true;
+    const durationDays = Number(planInput.durationDays);
+    if (!isPermanent && (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650)) return sendBadRequest(response, 'Durasi 1 sampai 3650 hari.');
+    if (supportReason.length < 3) return sendBadRequest(response, 'Tulis alasannya dulu, minimal 3 huruf.');
+    const targetUser = await readSupportTarget(request, response);
+    if (!targetUser) return;
+    await premiumService.grantPlan(targetUser.id, planInput.tier, isPermanent ? null : durationDays);
+    await writeSupportAudit(request, 'grant_plan', targetUser, { tier: planInput.tier, durationDays: isPermanent ? null : durationDays, permanent: isPermanent, reason: supportReason });
+    response.json({ success: true, premium: await premiumService.readUserPremium(targetUser.id) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/panel/api/users/:userId/plan/remove', async (request, response, next) => {
+  try {
+    const supportReason = String((request.body && request.body.reason) || '').trim().slice(0, 200);
+    if (supportReason.length < 3) return sendBadRequest(response, 'Tulis alasannya dulu, minimal 3 huruf.');
+    const targetUser = await readSupportTarget(request, response);
+    if (!targetUser) return;
+    await premiumService.removePlan(targetUser.id);
+    await writeSupportAudit(request, 'remove_plan', targetUser, { reason: supportReason });
+    response.json({ success: true, premium: await premiumService.readUserPremium(targetUser.id) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/panel/api/users/:userId/reset-usage', async (request, response, next) => {
+  try {
+    const targetUser = await readSupportTarget(request, response);
+    if (!targetUser) return;
+    await premiumService.resetDailyUsage(targetUser.id);
+    await writeSupportAudit(request, 'reset_usage', targetUser, {});
+    response.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// keluarin user dari semua perangkat (sesi lama langsung nggak berlaku)
+router.post('/panel/api/users/:userId/logout', async (request, response, next) => {
+  try {
+    const targetUser = await readSupportTarget(request, response);
+    if (!targetUser) return;
+    await query('UPDATE users SET session_version = session_version + 1, updated_at = NOW() WHERE id = $1', [targetUser.id]);
+    await writeSupportAudit(request, 'force_logout', targetUser, {});
+    response.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// tab Aktivitas: 100 aktivitas terakhir + siapa yang lagi online. Yang lebih lama dicari per user.
+router.get('/panel/api/activity', async (request, response, next) => {
+  try {
+    const activityRows = await query(
+      `SELECT audit_logs.id, audit_logs.action, audit_logs.target_type, audit_logs.target_id, audit_logs.metadata,
+              host(audit_logs.ip_address) AS ip_address, audit_logs.created_at, actor.email AS actor_email,
+              CASE WHEN audit_logs.target_type = 'user' THEN target_user.email END AS target_email
+         FROM audit_logs
+         LEFT JOIN users actor ON actor.id = audit_logs.actor_user_id
+         LEFT JOIN users target_user ON audit_logs.target_type = 'user' AND target_user.id::text = audit_logs.target_id
+        ORDER BY audit_logs.created_at DESC
+        LIMIT $1`,
+      [LATEST_ACTIVITY_LIMIT]
+    );
+    const onlineRows = await query(`${USER_SELECT} WHERE ${USER_FILTERS.online} ORDER BY last_seen_at DESC LIMIT 100`);
+    const [countRow] = await query(
+      `SELECT count(*) FILTER (WHERE last_seen_at >= timezone('Asia/Jakarta', NOW())::date::timestamp AT TIME ZONE 'Asia/Jakarta')::int AS active_today
+         FROM users`
+    );
+    response.json({
+      success: true,
+      activeToday: countRow.active_today,
+      online: onlineRows.map(describeUserRow),
+      activity: activityRows.map(describeActivityRow)
+    });
   } catch (error) {
     next(error);
   }

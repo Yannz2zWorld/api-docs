@@ -245,6 +245,10 @@ details.endpoint[open] { box-shadow: 6px 6px 0 var(--ink); }
   padding: 12px;
   margin: 12px 0 0;
 }
+.load-more { justify-content: center; margin: 12px 0; }
+.support-form { margin-top: 10px; }
+.support-actions { margin-top: 14px; padding-top: 14px; border-top: 2px dashed var(--grid-line); }
+.spaced { margin-top: 12px; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; }
 .chips button { font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); background: var(--surface); border: var(--border); padding: 4px 12px; cursor: pointer; }
 .chips button.active { background: var(--accent); box-shadow: var(--shadow-small); }

@@ -320,19 +320,11 @@ async function createOrder(userId, packageId, method) {
   return describeOrder(orderRow);
 }
 
-// tandai lunas + kasih rank paketnya. Satu query, aman dipanggil berkali-kali (webhook retry).
+// Bagian UPDATE users yang dipakai bareng: abis pesanan lunas & Add plan dari Dev Panel.
+// Butuh CTE "paid_order" (user_id, tier, duration_days) dan $4 = PACKAGE_TIERS.
 // Paket 30 hari: masa aktif nambah. Kalau rank 30 hari yang masih aktif lebih tinggi, rank-nya nggak turun.
-// Paket permanen: masuk ke permanent_tier (nggak turun juga). Rank 30 hari yang lagi jalan dibiarin sampai habis.
-// Owner (reviewerId diisi) nggak bisa nerima pesanan yang udah dibatalin user.
-// Gateway bisa: kalau user tetap bayar QRIS-nya abis batalin, uangnya udah masuk, jadi rank tetap dikasih.
-async function markOrderPaid(orderId, netAmount, reviewerId = null) {
-  const payableStatuses = reviewerId ? ['pending', 'checking', 'expired'] : ['pending', 'checking', 'expired', 'cancelled'];
-  const updatedRows = await query(
-    `WITH paid_order AS (
-       UPDATE premium_orders SET status = 'paid', paid_at = NOW(), net_amount = COALESCE($2, net_amount, amount), reviewed_by = $3
-        WHERE id = $1 AND status = ANY($5::text[])
-        RETURNING user_id, duration_days, tier
-     )
+// Paket permanen (duration_days NULL): masuk ke permanent_tier (nggak turun juga). Rank 30 hari yang lagi jalan dibiarin sampai habis.
+const APPLY_PLAN_SQL = `
      UPDATE users SET
             tier = CASE
                      WHEN users.tier = 'OWNER' OR paid_order.duration_days IS NULL THEN users.tier
@@ -353,10 +345,46 @@ async function markOrderPaid(orderId, netAmount, reviewerId = null) {
                    END,
             updated_at = NOW()
        FROM paid_order WHERE users.id = paid_order.user_id
-     RETURNING users.id`,
+     RETURNING users.id`;
+
+// tandai lunas + kasih rank paketnya. Satu query, aman dipanggil berkali-kali (webhook retry).
+// Owner (reviewerId diisi) nggak bisa nerima pesanan yang udah dibatalin user.
+// Gateway bisa: kalau user tetap bayar QRIS-nya abis batalin, uangnya udah masuk, jadi rank tetap dikasih.
+async function markOrderPaid(orderId, netAmount, reviewerId = null) {
+  const payableStatuses = reviewerId ? ['pending', 'checking', 'expired'] : ['pending', 'checking', 'expired', 'cancelled'];
+  const updatedRows = await query(
+    `WITH paid_order AS (
+       UPDATE premium_orders SET status = 'paid', paid_at = NOW(), net_amount = COALESCE($2, net_amount, amount), reviewed_by = $3
+        WHERE id = $1 AND status = ANY($5::text[])
+        RETURNING user_id, duration_days, tier
+     )${APPLY_PLAN_SQL}`,
     [orderId, netAmount !== null && netAmount !== undefined && Number.isFinite(Number(netAmount)) ? Number(netAmount) : null, reviewerId, PACKAGE_TIERS, payableStatuses]
   );
   return updatedRows.length > 0;
+}
+
+// ---------- Support (Dev Panel) ----------
+// Add plan manual, aturannya sama persis kayak beli. durationDays null = permanen.
+async function grantPlan(userId, tierName, durationDays) {
+  const updatedRows = await query(
+    `WITH paid_order AS (SELECT $1::uuid AS user_id, $2::text AS tier, $3::int AS duration_days)${APPLY_PLAN_SQL}`,
+    [userId, tierName, durationDays, PACKAGE_TIERS]
+  );
+  return updatedRows.length > 0;
+}
+
+// cabut semua plan, balik ke FREE
+async function removePlan(userId) {
+  const updatedRows = await query(
+    `UPDATE users SET tier = 'FREE', tier_expires_at = NULL, permanent_tier = NULL, updated_at = NOW()
+      WHERE id = $1 AND tier <> 'OWNER' RETURNING id`,
+    [userId]
+  );
+  return updatedRows.length > 0;
+}
+
+async function resetDailyUsage(userId) {
+  await query('UPDATE users SET daily_usage = 0 WHERE id = $1', [userId]);
 }
 
 async function markGatewayInvoicePaid(gatewayInvoiceId, paidAmount, netAmount) {
@@ -476,8 +504,8 @@ async function rejectOrder(orderId, rejectReason, reviewerId) {
   return updatedRows.length > 0;
 }
 
-async function listUserOrders(userId) {
-  const orderRows = await query('SELECT * FROM premium_orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 10', [userId]);
+async function listUserOrders(userId, limit = 10) {
+  const orderRows = await query('SELECT * FROM premium_orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2', [userId, limit]);
   return orderRows.map(describeOrder);
 }
 
@@ -507,6 +535,7 @@ async function readIncomeSummary() {
 
 module.exports = {
   PremiumError, PAYMENT_METHODS, PACKAGE_TIERS, readPremiumState, readUserPremium, hasTierAccess, useDailyRequest,
+  grantPlan, removePlan, resetDailyUsage,
   readPaymentSettings, listAvailableMethods, readPaymentSettingsProblem, savePaymentSettings,
   saveQrisManualImage, deleteQrisManualImage, readQrisManualImage,
   listPackages, readPackageProblem, savePackage,

@@ -8,7 +8,7 @@ Web API buat bot & project. Express di Vercel, database Neon, tampilan grid + br
 | `/home` | profil, pengumuman, IP / lokasi / baterai / koneksi, API key |
 | `/docs` | daftar endpoint, bisa langsung dicoba |
 | `/price` | daftar paket & beli Premium (`/premium` dialihin ke sini): QRIS otomatis, QRIS manual, GoPay, DANA |
-| `/panel` | Dev Panel, cuma buat `OWNER_EMAIL` |
+| `/panel` | Dev Panel + CS, cuma buat `OWNER_EMAIL`: kelola user (Add plan, cabut, reset jatah, logout paksa, blokir), aktivitas |
 
 ## Struktur
 

@@ -28,6 +28,7 @@
       <div class="tabs" role="tablist">
         <button type="button" class="active" data-tab="summary">Ringkasan</button>
         <button type="button" data-tab="users">Pengguna</button>
+        <button type="button" data-tab="activity">Aktivitas</button>
         <button type="button" data-tab="premium">Premium</button>
         <button type="button" data-tab="endpoints">Endpoint</button>
         <button type="button" data-tab="settings">Setelan</button>
@@ -50,11 +51,39 @@
       </div>
 
       <div data-panel="users" hidden>
+        <div data-part="user-browser">
+          <section class="card section">
+            <div class="row space-between"><h2 class="section-title">Pengguna</h2><span class="muted small-text" data-part="user-count"></span></div>
+            <input class="input" type="search" placeholder="Cari nama, email atau ID…" data-part="user-search" aria-label="Cari pengguna">
+            <div class="chips" data-part="user-filter">
+              <button type="button" class="active" data-filter="all">Semua</button>
+              <button type="button" data-filter="premium">Premium</button>
+              <button type="button" data-filter="online">Online</button>
+              <button type="button" data-filter="banned">Diblokir</button>
+            </div>
+          </section>
+          <div class="list" data-part="user-list"></div>
+          <div class="row load-more"><button type="button" class="button secondary" data-part="user-more" hidden>Muat lagi</button></div>
+        </div>
+        <div data-part="user-detail" hidden></div>
+      </div>
+
+      <div data-panel="activity" hidden>
         <section class="card section">
-          <div class="row space-between"><h2 class="section-title">Pengguna</h2><span class="muted small-text" data-part="user-count"></span></div>
-          <input class="input" type="search" placeholder="Cari nama, email atau ID…" data-part="user-search" aria-label="Cari pengguna">
+          <h2 class="section-title">Yang lagi aktif</h2>
+          <div class="stats" data-part="activity-stats"></div>
+          <div data-part="online-list"></div>
         </section>
-        <div class="list" data-part="user-list"></div>
+        <section class="card section">
+          <h2 class="section-title">Cari aktivitas user</h2>
+          <p class="section-note">Aktivitas lama tetap kesimpen. Cari user-nya di sini buat lihat semua riwayatnya.</p>
+          <input class="input" type="search" placeholder="Nama, email atau ID…" data-part="activity-search" aria-label="Cari aktivitas user">
+          <div data-part="activity-search-result"></div>
+        </section>
+        <section class="card section">
+          <h2 class="section-title">100 aktivitas terakhir</h2>
+          <div data-part="latest-activity"></div>
+        </section>
       </div>
 
       <div data-panel="premium" hidden>
