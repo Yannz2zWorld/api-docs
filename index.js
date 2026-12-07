@@ -78,6 +78,7 @@ app.use((request, response, next) => {
     "script-src 'self' https://challenges.cloudflare.com",
     "style-src 'self'",
     "img-src 'self' data: https:",
+    "media-src 'self' data: blob: https:",
     "connect-src 'self' https://challenges.cloudflare.com",
     "font-src 'self'",
     "frame-src https://challenges.cloudflare.com",

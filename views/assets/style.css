@@ -297,6 +297,12 @@ details.endpoint[open] { box-shadow: 6px 6px 0 var(--ink); }
 [data-part="order"] { scroll-margin-top: 80px; }
 .locked { display: grid; justify-items: start; gap: 8px; padding: 12px; background: var(--surface-soft); border: var(--border); }
 .example-url { margin-top: 10px; overflow-wrap: anywhere; white-space: normal; }
+.code-tabs { margin: 12px 0 8px; }
+.code-sample { margin-bottom: 8px; overflow-x: auto; }
+.media-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
+.media-preview img, .media-preview video { display: block; width: 100%; max-height: 360px; object-fit: contain; background: var(--surface); border: var(--border); }
+.media-preview audio { width: 100%; grid-column: 1 / -1; }
+.media-preview .button { justify-self: start; }
 .package-card.chosen { background: var(--accent); }
 .method-picker { margin-top: 16px; }
 .method-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 8px; }
