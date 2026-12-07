@@ -259,6 +259,8 @@ details.endpoint:not([open]) { content-visibility: auto; contain-intrinsic-size:
   margin: 12px 0 0;
 }
 .endpoint-admin .endpoint-path { margin: 6px 0 4px; }
+.health-error { margin-top: 8px; padding: 8px 10px; border-radius: var(--radius-small); background: var(--danger-soft); font-size: 13px; overflow-wrap: anywhere; }
+.health-error code { font-family: var(--mono); font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 .endpoint-admin.is-deleted { opacity: 0.7; }
 .endpoint-admin { content-visibility: auto; contain-intrinsic-size: auto 150px; }
 .endpoint-edit { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--grid-line); }
@@ -339,6 +341,7 @@ details.endpoint:not([open]) { content-visibility: auto; contain-intrinsic-size:
 details.endpoint.is-locked, details.endpoint.is-locked[open] { background: #f1f4f7; border-color: var(--line); }
 details.endpoint.is-locked .list-title, details.endpoint.is-locked .method { opacity: 0.55; }
 details.endpoint.is-locked .endpoint-path { color: var(--ink-faint); }
+.owner-note { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 8px 10px; color: var(--accent-blue); background: var(--accent-soft); border-radius: var(--radius-small); }
 .badge-locked { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-soft); background: #e6ebf0; text-transform: none; }
 .example-url { margin-top: 10px; overflow-wrap: anywhere; white-space: normal; }
 .code-sample { margin: 12px 0 8px; overflow-x: auto; }

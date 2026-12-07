@@ -210,7 +210,7 @@ app.get('/health/database', async (request, response) => {
 });
 
 // ---------- Maintenance: semua ditutup kecuali owner ----------
-const OPEN_DURING_MAINTENANCE = new Set(['/', '/webhooks/payment', '/auth/config', '/auth/logout', '/auth/google', '/auth/google/callback', '/account/announcement', '/account/visitor', '/health', '/health/database']);
+const OPEN_DURING_MAINTENANCE = new Set(['/', '/cron/health', '/webhooks/payment', '/auth/config', '/auth/logout', '/auth/google', '/auth/google/callback', '/account/announcement', '/account/visitor', '/health', '/health/database']);
 app.use(async (request, response, next) => {
   if (request.path.startsWith('/assets/') || OPEN_DURING_MAINTENANCE.has(request.path)) return next();
   let maintenanceState;

@@ -32,6 +32,7 @@
         <button type="button" data-tab="activity">Aktivitas</button>
         <button type="button" data-tab="premium">Premium</button>
         <button type="button" data-tab="endpoints">Endpoint</button>
+        <button type="button" data-tab="health">Kesehatan API</button>
         <button type="button" data-tab="settings">Setelan</button>
       </div>
 
@@ -180,6 +181,28 @@
           </div>
         </section>
         <div class="list" data-part="endpoint-list"></div>
+      </div>
+
+      <div data-panel="health" hidden>
+        <section class="card section">
+          <div class="row space-between"><h2 class="section-title">Kesehatan API</h2><button type="button" class="button small" data-part="health-run">Cek sekarang</button></div>
+          <p class="section-note">Dicek otomatis tiap 00.00 &amp; 12.00 WIB: endpoint GET dari Lokal, Nexray, Theresav &amp; Pitucode yang parameternya bisa diisi contoh. kyzz nggak ikut dicek (jatahnya cuma 100 request/hari), tapi error dari user asli tetap dicatat buat semua endpoint. User cuma lihat "lagi nggak tersedia", pesan aslinya ada di sini.</p>
+          <p class="muted small-text" data-part="health-state"></p>
+          <div class="stats" data-part="health-stats"></div>
+          <p class="muted small-text" data-part="kyzz-quota"></p>
+        </section>
+        <section class="card section">
+          <input class="input" type="search" placeholder="Cari nama, path, sumber atau pesan error…" data-part="health-search" aria-label="Cari endpoint">
+          <div class="chips" data-part="health-filter">
+            <button type="button" class="active" data-filter="problem">Semua error</button>
+            <button type="button" data-filter="check">Error pas dicek</button>
+            <button type="button" data-filter="user">Error dari user</button>
+            <button type="button" data-filter="ok">Sehat</button>
+            <button type="button" data-filter="untested">Nggak dites</button>
+          </div>
+          <p class="muted small-text" data-part="health-count"></p>
+        </section>
+        <div class="list" data-part="health-list"></div>
       </div>
 
       <div data-panel="settings" hidden>

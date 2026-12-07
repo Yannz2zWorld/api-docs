@@ -47,7 +47,7 @@ window.YannApi = (function () {
     // docs
     'Total': 'Total', 'endpoint di': 'endpoints in', 'kategori. Pilih endpoint, isi parameternya, terus tekan': 'categories. Pick an endpoint, fill in its parameters, then press',
     '. Contoh cURL ada di tiap endpoint.': '. Every endpoint has a cURL example.', 'Cari endpoint…': 'Search endpoints…', 'Cari endpoint': 'Search endpoints',
-    'Semua': 'All', 'Nggak ada parameter.': 'No parameters.', 'Unduh file': 'Download file', 'Salin URL': 'Copy URL', 'Salin kode': 'Copy code',
+    'Semua': 'All', 'Nggak ada parameter.': 'No parameters.', 'Locked buat user biasa. Kamu Developer, jadi tetap bisa akses.': "Locked for regular users. You're the Developer, so you still have access.", 'Unduh file': 'Download file', 'Salin URL': 'Copy URL', 'Salin kode': 'Copy code',
     'Belum ada endpoint.': 'No endpoints yet.', 'Endpoint baru akan muncul di sini.': 'New endpoints will show up here.',
     'Nggak ada yang cocok.': 'No matches.', 'Kodenya udah disalin': 'Code copied', 'URL-nya udah disalin': 'URL copied',
     'Masuk dulu buat lihat daftar endpoint.': 'Log in to see the endpoint list.', 'Daftarnya cuma kebuka buat yang udah login.': 'The list is only available after logging in.',

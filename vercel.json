@@ -4,8 +4,12 @@
     {
       "src": "index.js",
       "use": "@vercel/node",
-      "config": { "includeFiles": ["views/**", "plugin/**"] }
+      "config": { "includeFiles": ["views/**", "plugin/**"], "maxDuration": 60 }
     }
   ],
-  "routes": [{ "src": "/(.*)", "dest": "index.js" }]
+  "routes": [{ "src": "/(.*)", "dest": "index.js" }],
+  "crons": [
+    { "path": "/cron/health", "schedule": "0 17 * * *" },
+    { "path": "/cron/health", "schedule": "0 5 * * *" }
+  ]
 }

@@ -1,5 +1,5 @@
 'use strict';
-// Dev Panel (sekaligus CS): Ringkasan, Pengguna + Kelola user (Add plan, blokir, riwayat), Aktivitas, Premium, Endpoint, Pengaturan.
+// Dev Panel (sekaligus CS): Ringkasan, Pengguna + Kelola user (Add plan, blokir, riwayat), Aktivitas, Premium, Endpoint, Kesehatan API, Pengaturan.
 (async function () {
   const account = await YannApi.setupTopbar();
   if (!account || !account.isOwner) return location.assign('/home');
@@ -44,6 +44,7 @@
     if (tabName === 'activity') loadActivityTab();
     if (tabName === 'premium') loadPremium();
     if (tabName === 'endpoints') loadEndpoints();
+    if (tabName === 'health') loadHealth();
     if (tabName === 'settings' && !loadedTabs.has('settings')) loadSettings();
     loadedTabs.add(tabName);
   }
@@ -837,7 +838,127 @@
     loadEndpoints();
   });
 
+  // ---------- Kesehatan API ----------
+  // Hasil cek otomatis tiap 12 jam + error dari user asli. Pesan error di sini yang asli, user cuma lihat pesan umum.
+  let healthEndpoints = [];
+  let healthFilter = 'problem';
+  let isHealthRunning = false;
 
+  function hasCheckError(endpoint) {
+    return endpoint.checkStatus === 'error';
+  }
+
+  function hasUserError(endpoint) {
+    return endpoint.lastErrorFrom === 'user';
+  }
+
+  function isHealthShown(endpoint) {
+    const searchText = findPart('health-search').value.trim().toLowerCase();
+    const searchTarget = [endpoint.name, endpoint.path, endpoint.source, endpoint.checkMessage, endpoint.lastErrorMessage].join(' ').toLowerCase();
+    if (searchText && !searchTarget.includes(searchText)) return false;
+    if (healthFilter === 'problem') return hasCheckError(endpoint) || hasUserError(endpoint);
+    if (healthFilter === 'check') return hasCheckError(endpoint);
+    if (healthFilter === 'user') return hasUserError(endpoint);
+    if (healthFilter === 'ok') return endpoint.checkStatus === 'ok';
+    if (healthFilter === 'untested') return !endpoint.checkStatus;
+    return true;
+  }
+
+  function makeHealthCard(endpoint) {
+    const statusBadge = endpoint.checkStatus === 'ok'
+      ? '<span class="badge good">Sehat</span>'
+      : endpoint.checkStatus === 'error' ? '<span class="badge danger">Error</span>' : `<span class="badge">${endpoint.testable ? 'Belum dicek' : 'Nggak dites'}</span>`;
+    const checkLine = endpoint.checkedAt
+      ? `<div class="muted small-text">Cek terakhir ${YannApi.escapeText(YannApi.formatTime(endpoint.checkedAt))}${endpoint.checkMs ? ` · ${endpoint.checkMs} ms` : ''}</div>`
+      : '';
+    const errorLine = endpoint.lastErrorAt
+      ? `<div class="health-error"><b>${endpoint.lastErrorFrom === 'user' ? 'Error dari user' : 'Error pas dicek'}</b> · kode ${YannApi.escapeText(String(endpoint.lastErrorCode || '-'))} · ${YannApi.escapeText(YannApi.formatTime(endpoint.lastErrorAt))}${endpoint.userErrorCount ? ` · ${endpoint.userErrorCount}x dari user` : ''}<br><code>${YannApi.escapeText(endpoint.lastErrorMessage || '-')}</code></div>`
+      : '';
+    return `
+      <article class="card section">
+        <div class="row space-between">
+          <span class="list-title">${YannApi.escapeText(endpoint.name)}</span>
+          <span class="row"><span class="badge accent-blue">${YannApi.escapeText(endpoint.source)}</span>${statusBadge}</span>
+        </div>
+        <div class="endpoint-path">${YannApi.escapeText(endpoint.path)}</div>
+        ${checkLine}${errorLine}
+      </article>`;
+  }
+
+  function renderHealth() {
+    const shownEndpoints = healthEndpoints.filter(isHealthShown);
+    findPart('health-count').textContent = `${shownEndpoints.length} endpoint`;
+    // daftar dibatasi biar halaman nggak berat, sisanya pakai cari
+    findPart('health-list').innerHTML = shownEndpoints.length
+      ? shownEndpoints.slice(0, 200).map(makeHealthCard).join('')
+      : '<div class="card section empty">Nggak ada endpoint di sini.</div>';
+  }
+
+  async function loadHealth() {
+    const healthResult = await YannApi.request('/panel/api/health');
+    if (!healthResult.ok) return YannApi.showToast(healthResult.data.message || 'Data kesehatan gagal diambil.');
+    const healthData = healthResult.data;
+    healthEndpoints = healthData.endpoints;
+    const statTiles = [
+      ['Sehat', healthData.summary.ok],
+      ['Error pas dicek', healthData.summary.error],
+      ['Error dari user', healthData.summary.userErrors],
+      ['Nggak dites', healthData.summary.notTested]
+    ];
+    findPart('health-stats').innerHTML = statTiles.map(([labelText, numberValue]) =>
+      `<div class="tile"><div class="stat-number">${Number(numberValue) || 0}</div><div class="stat-label">${labelText}</div></div>`).join('');
+    if (!isHealthRunning) {
+      findPart('health-state').textContent = healthData.lastCheckedAt ? `Cek terakhir: ${YannApi.formatTime(healthData.lastCheckedAt)}` : 'Belum pernah dicek.';
+    }
+    const kyzzQuota = healthData.kyzzQuota;
+    findPart('kyzz-quota').textContent = kyzzQuota && kyzzQuota.dailyLimit
+      ? `Jatah apikey kyzz (${kyzzQuota.role || 'free'}): sisa ${kyzzQuota.remaining} dari ${kyzzQuota.dailyLimit} request hari ini, reset ${YannApi.formatTime(kyzzQuota.resetAt)}.`
+      : 'Jatah apikey kyzz nggak bisa dicek sekarang.';
+    renderHealth();
+  }
+
+  // cek dijalanin per batch (maks ~40 detik per batch) sampai semua kelar
+  findPart('health-run').addEventListener('click', async () => {
+    if (isHealthRunning) return;
+    isHealthRunning = true;
+    const runButton = findPart('health-run');
+    runButton.disabled = true;
+    let runStartedAt = 0;
+    let checkedTotal = 0;
+    try {
+      for (;;) {
+        findPart('health-state').textContent = `Lagi ngecek… ${checkedTotal} endpoint udah dicek.`;
+        const runResult = await YannApi.request('/panel/api/health/run', { method: 'POST', body: { runStartedAt } });
+        if (!runResult.ok) {
+          YannApi.showToast(runResult.data.message || 'Cek gagal. Coba lagi ya.');
+          break;
+        }
+        runStartedAt = runResult.data.runStartedAt;
+        checkedTotal += runResult.data.checked;
+        if (runResult.data.remaining === 0 || runResult.data.checked === 0) {
+          YannApi.showToast(`Cek selesai, ${checkedTotal} endpoint dicek.`);
+          break;
+        }
+      }
+    } finally {
+      isHealthRunning = false;
+      runButton.disabled = false;
+      loadHealth();
+    }
+  });
+
+  let healthSearchTimer = null;
+  findPart('health-search').addEventListener('input', () => {
+    clearTimeout(healthSearchTimer);
+    healthSearchTimer = setTimeout(() => requestAnimationFrame(renderHealth), 150);
+  });
+  findPart('health-filter').addEventListener('click', (clickEvent) => {
+    const filterButton = clickEvent.target.closest('[data-filter]');
+    if (!filterButton) return;
+    healthFilter = filterButton.dataset.filter;
+    for (const button of findPart('health-filter').querySelectorAll('[data-filter]')) button.classList.toggle('active', button === filterButton);
+    renderHealth();
+  });
 
   // ---------- Pengaturan ----------
   async function loadSettings() {
@@ -868,9 +989,9 @@
 
   window.addEventListener('hashchange', () => {
     const hashTab = location.hash.slice(1);
-    if (['summary', 'users', 'activity', 'premium', 'endpoints', 'settings'].includes(hashTab)) openTab(hashTab);
+    if (['summary', 'users', 'activity', 'premium', 'endpoints', 'health', 'settings'].includes(hashTab)) openTab(hashTab);
   });
   YannApi.renderInfoCards(findPart('info-cards'));
   const startTab = location.hash.slice(1);
-  openTab(['summary', 'users', 'activity', 'premium', 'endpoints', 'settings'].includes(startTab) ? startTab : 'summary');
+  openTab(['summary', 'users', 'activity', 'premium', 'endpoints', 'health', 'settings'].includes(startTab) ? startTab : 'summary');
 })();

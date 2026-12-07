@@ -6,7 +6,10 @@ const userService = require('../services/userService');
 const auditService = require('../services/auditService');
 const maintenanceService = require('../services/maintenanceService');
 const endpointService = require('../services/endpointService');
+const healthService = require('../services/healthService');
+const { readKyzzQuota } = require('../lib/kyzzProxy');
 const premiumService = require('../services/premiumService');
+const crypto = require('crypto');
 const { apiNeedsOwner } = require('../lib/session');
 const { readVisitorIp } = require('../lib/visitor');
 
@@ -402,6 +405,65 @@ router.post('/panel/api/settings', async (request, response, next) => {
     response.json({ success: true });
   } catch (error) {
     next(error);
+  }
+});
+
+// ---------- Kesehatan API ----------
+// tabel endpoint_health belum ada = migrasi 033 belum jalan
+function sendHealthError(response, error, next) {
+  if (healthService.isMissingTable(error)) return response.status(503).json({ success: false, error: 'MIGRATION_REQUIRED', message: 'Jalanin migrations/033_endpoint_health.sql dulu ya.' });
+  next(error);
+}
+
+router.get('/panel/api/health', async (request, response, next) => {
+  try {
+    const healthReport = await healthService.readHealthReport(await endpointService.listEndpointsForHealth());
+    const kyzzQuota = await readKyzzQuota().catch(() => null);
+    response.json({ success: true, ...healthReport, kyzzQuota });
+  } catch (error) {
+    sendHealthError(response, error, next);
+  }
+});
+
+// 1 batch cek. Panel manggil berulang sampai remaining 0, runStartedAt dikirim balik biar lanjut dari putaran yang sama.
+router.post('/panel/api/health/run', async (request, response, next) => {
+  try {
+    const givenStartedAt = Number(request.body && request.body.runStartedAt);
+    const runStartedAt = givenStartedAt > 0 && givenStartedAt <= Date.now() ? givenStartedAt : Date.now();
+    const batchResult = await healthService.runCheckBatch(await endpointService.listEndpointsForHealth(), runStartedAt);
+    response.json({ success: true, runStartedAt, ...batchResult });
+  } catch (error) {
+    sendHealthError(response, error, next);
+  }
+});
+
+// cron Vercel (tiap 00.00 & 12.00 WIB). Vercel ngirim "Authorization: Bearer CRON_SECRET".
+function isCronRequest(request) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) return false;
+  const givenBuffer = Buffer.from(request.get('authorization') || '');
+  const expectedBuffer = Buffer.from(`Bearer ${cronSecret}`);
+  return givenBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(givenBuffer, expectedBuffer);
+}
+
+router.get('/cron/health', async (request, response) => {
+  if (!isCronRequest(request)) return response.status(401).json({ success: false, error: 'UNAUTHORIZED' });
+  const givenStartedAt = Number(request.query.since);
+  const runStartedAt = givenStartedAt > 0 && givenStartedAt <= Date.now() ? givenStartedAt : Date.now();
+  try {
+    const batchResult = await healthService.runCheckBatch(await endpointService.listEndpointsForHealth(), runStartedAt);
+    // masih ada sisa: panggil diri sendiri buat batch berikutnya (nggak ditungguin selesai)
+    if (batchResult.remaining > 0) {
+      const siteUrl = (process.env.PUBLIC_BASE_URL || 'https://apiz2z.web.id').replace(/\/+$/, '');
+      await fetch(`${siteUrl}/cron/health?since=${runStartedAt}`, {
+        headers: { authorization: request.get('authorization') },
+        signal: AbortSignal.timeout(3000)
+      }).catch(() => {});
+    }
+    response.json({ success: true, runStartedAt, ...batchResult });
+  } catch (error) {
+    console.error('Cek kesehatan gagal:', error.code || error.message);
+    response.status(500).json({ success: false, error: 'HEALTH_CHECK_FAILED' });
   }
 });
 

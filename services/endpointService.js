@@ -8,6 +8,7 @@ const settings = require('../settings');
 const cdnUploadService = require('./cdnUploadService');
 const apiKeyService = require('./apiKeyService');
 const premiumService = require('./premiumService');
+const healthService = require('./healthService');
 const { loadAccount } = require('../lib/session');
 const { query } = require('../lib/db');
 const { readKyzzAccess, isKyzzPathOpen } = require('../lib/kyzzProxy');
@@ -225,10 +226,12 @@ function makeEndpointHandler(endpoint) {
         const cloneAnswer = await runClones(endpoint, requiredTier, givenValues, request);
         if (cloneAnswer.found) return response.json({ status: true, creator: settings.creatorName, result: cloneAnswer.result });
       }
+      await healthService.recordUserError(endpoint.path, error);
       let statusCode = Number(error && error.statusCode) || 500;
       let publicMessage = (error && error.publicMessage) || 'Endpoint lagi error. Coba lagi nanti ya.';
-      // sumber nolak apikey kita: jawab singkat aja, jangan bocorin detail sumbernya
-      if (statusCode === 401 || statusCode === 403) {
+      // masalah di sumber (mati, ditolak, kelamaan, kebanyakan request): jawab singkat aja, jangan bocorin detail sumbernya.
+      // 400 (input salah) & 404 (nggak ketemu) pesannya tetap dikasih ke user. Detail aslinya ada di Panel → Kesehatan API.
+      if (statusCode >= 500 || [401, 403, 408, 429].includes(statusCode)) {
         statusCode = 503;
         publicMessage = 'Endpoint ini lagi nggak tersedia. Coba lagi nanti ya.';
       }
@@ -372,6 +375,12 @@ async function resetEndpointSetting(endpointPath) {
   await readEndpointSettings(true);
 }
 
+// buat cek kesehatan: semua endpoint kecuali yang dihapus
+async function listEndpointsForHealth() {
+  const settingMap = await readEndpointSettings();
+  return loadedEndpoints.filter((endpoint) => !(settingMap.get(endpoint.path) && settingMap.get(endpoint.path).deleted));
+}
+
 function hasEndpoint(endpointPath) {
   return loadedEndpoints.some((endpoint) => endpoint.path === endpointPath);
 }
@@ -381,6 +390,6 @@ function isEndpointPath(requestPath) {
 }
 
 module.exports = {
-  loadEndpoints, listEndpoints, isEndpointPath, listEndpointsForPanel, hasEndpoint,
+  loadEndpoints, listEndpoints, isEndpointPath, listEndpointsForPanel, listEndpointsForHealth, hasEndpoint,
   readEndpointSettingProblem, saveEndpointSetting, saveEndpointFlag, resetEndpointSetting
 };

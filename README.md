@@ -95,8 +95,16 @@ Path clone tetap jalan kalau dipanggil langsung. Diatur di `services/endpointSer
 Daftar endpoint di Docs dan Panel diurutkan A–Z (kategori, lalu nama).
 **Apikey sumber belum premium**: role apikey kyzz & daftar endpoint premium kyzz dicek tiap 30 menit (`lib/kyzzProxy.js`).
 Endpoint yang butuh role lebih tinggi disembunyiin dari Docs dan dijawab 503 "lagi nggak tersedia"; begitu apikey kyzz naik, kebuka sendiri.
-Di Panel ditandai "Butuh apikey premium di sumber". Error 401/403 dari sumber mana pun dijawab singkat tanpa detail.
+Di Panel ditandai "Butuh apikey premium di sumber". Error dari sumber dijawab singkat tanpa detail (lihat Kesehatan API).
 Kategori yang mirip digabung lewat `CATEGORY_MERGES` di `services/endpointService.js` (misal Anime Hen → Anime, Ephoto/Textpro/Canvas → Maker).
+
+**Kesehatan API** (Dev Panel → tab "Kesehatan API", `services/healthService.js`, tabel `endpoint_health` dari `migrations/033_endpoint_health.sql`):
+- Cek otomatis tiap 00.00 & 12.00 WIB lewat cron Vercel (`crons` di `vercel.json` → `GET /cron/health`, dijaga env `CRON_SECRET`). Per batch maks ~40 detik, sisanya lanjut otomatis.
+- Yang dicek: endpoint GET dari lokal, nexray, theresav, pitucode yang parameter wajibnya punya contoh (atau nama umum kayak `text`, `q`, `prompt`). File hasil nggak di-upload ke CDN pas dites.
+- kyzz nggak dicek aktif (apikey gratis cuma 100 request/hari), jatahnya ditampilin di tab itu.
+- Error dari user asli (selain 400) dicatat buat semua endpoint, termasuk kyzz.
+- Tombol "Cek sekarang" buat ngecek manual.
+- Error dari sumber (5xx, 401, 403, 408, 429) ke user cuma dijawab 503 "Endpoint ini lagi nggak tersedia. Coba lagi nanti ya." Pesan aslinya cuma ada di Panel. Error 400 & 404 tetap dikasih pesan aslinya.
 
 **Bahasa**: tombol EN / Indo di pojok atas tiap halaman. Teks asli web bahasa Indonesia; terjemahan Inggrisnya
 ada di kamus `ENGLISH_TEXTS` dan `ENGLISH_PATTERNS` di `views/assets/common.js`. Pilihan disimpan di browser.

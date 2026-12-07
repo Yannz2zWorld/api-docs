@@ -52,7 +52,7 @@
         <summary class="list-item">
           <span class="method ${endpoint.method === 'POST' ? 'post' : ''}">${endpoint.method}</span>
           <span class="list-main"><span class="list-title">${YannApi.escapeText(endpoint.name)}</span><br><span class="endpoint-path">${YannApi.escapeText(endpoint.path)}</span></span>
-          ${isLocked(endpoint)
+          ${isLocked(endpoint) || (endpoint.premium && userPremium.isOwner)
             ? `<span class="badge badge-locked">${LOCK_ICON}Locked</span>`
             : `<span class="badge ${endpoint.premium ? 'accent' : ''}">${endpoint.premium ? tierLabel(endpoint) : YannApi.escapeText(endpoint.category)}</span>`}
         </summary>
@@ -68,6 +68,7 @@
     return `
         <p class="muted small-text">${YannApi.escapeText(endpoint.description)}</p>
         ${isLocked(endpoint) ? lockedHtml(endpoint) : `
+        ${endpoint.premium && userPremium.isOwner ? `<p class="owner-note small-text">${LOCK_ICON}Locked buat user biasa. Kamu Developer, jadi tetap bisa akses.</p>` : ''}
         <form data-form="try">${parameterFields || '<p class="muted small-text">Nggak ada parameter.</p>'}
           <div class="row"><button class="button small" type="submit">Coba</button><button class="button small secondary" type="button" data-action="copy-link">Salin URL</button></div>
         </form>
