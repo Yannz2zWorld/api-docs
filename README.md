@@ -80,7 +80,7 @@ Endpoint bisa dari file plugin lokal atau proxy ke API luar:
 
 | Sumber | File | Jumlah | Apikey |
 |--------|------|--------|--------|
-| nexray | plugin/ai/, plugin/maker/, dll (1 file per endpoint) | 372 | tidak |
+| nexray | plugin/ai/, plugin/maker/, dll (1 file per endpoint) | 371 | tidak |
 | theresav | plugin/bypass/, plugin/cecan/, plugin/search/wagroup.js | 17 | ya, env `THERESAV_API_KEY` |
 | kyzz | plugin/kyzz/ (subfolder per kategori) | 747 | ya, env `KYZZ_API_KEY` |
 
@@ -91,6 +91,11 @@ Path kyzz yang bentrok sama endpoint lama dikasih akhiran `-v2`.
 **Clone**: fitur yang sama dari sumber beda (misal `/api/ai/gemini` & `/api/ai/gemini-v2`) cuma tampil 1 di Docs
 (urutan: lokal, nexray, theresav, kyzz). Kalau yang utama error dari sumbernya, request otomatis dicoba ke clone berikutnya.
 Path clone tetap jalan kalau dipanggil langsung. Diatur di `services/endpointService.js`.
+Daftar endpoint di Docs dan Panel diurutkan A–Z (kategori, lalu nama).
+
+**Bahasa**: tombol EN / Indo di pojok atas tiap halaman. Teks asli web bahasa Indonesia; terjemahan Inggrisnya
+ada di kamus `ENGLISH_TEXTS` dan `ENGLISH_PATTERNS` di `views/assets/common.js`. Pilihan disimpan di browser.
+Deskripsi endpoint dan hasil request nggak diterjemahin.
  Parameter yang aslinya upload file diisi link file.
 
 Di Docs tiap endpoint ada contoh cURL, dan hasil Coba yang berisi gambar / video / audio / file langsung ditampilin.

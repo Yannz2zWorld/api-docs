@@ -266,6 +266,12 @@ function loadEndpoints(app) {
 }
 
 // buat Docs: yang disembunyiin & dihapus nggak ikut, clone juga (cuma yang utama per fitur yang tampil)
+// urutan A-Z: kategori dulu, terus nama endpoint di dalamnya
+function compareByCategoryAndName(firstEndpoint, secondEndpoint) {
+  return firstEndpoint.category.localeCompare(secondEndpoint.category, 'id', { sensitivity: 'base' })
+    || firstEndpoint.name.localeCompare(secondEndpoint.name, 'id', { sensitivity: 'base' });
+}
+
 async function listEndpoints() {
   const settingMap = await readEndpointSettings();
   const visibleEndpoints = new Set(loadedEndpoints
@@ -273,7 +279,8 @@ async function listEndpoints() {
   return loadedEndpoints
     .filter((endpoint) => visibleEndpoints.has(endpoint)
       && cloneGroups.get(readCloneKey(endpoint)).find((cloneEndpoint) => visibleEndpoints.has(cloneEndpoint)) === endpoint)
-    .map((endpoint) => describeEndpoint(endpoint, settingMap.get(endpoint.path)));
+    .map((endpoint) => describeEndpoint(endpoint, settingMap.get(endpoint.path)))
+    .sort(compareByCategoryAndName);
 }
 
 // buat Dev Panel: semua endpoint, lengkap sama isi file & setelan Panel-nya
@@ -295,7 +302,7 @@ async function listEndpointsForPanel() {
       deleted: Boolean(settingRow && settingRow.deleted),
       source: endpoint.source || 'local'
     };
-  });
+  }).sort(compareByCategoryAndName);
 }
 
 function readEndpointSettingProblem(settingInput) {

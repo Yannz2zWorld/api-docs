@@ -87,6 +87,11 @@ code { white-space: nowrap; font-family: var(--mono); font-size: 0.9em; backgrou
 }
 .nav a:hover, .nav button:hover { border-color: var(--ink); }
 .nav a.active { background: var(--accent); border-color: var(--ink); }
+.language-switch { display: inline-flex; border: 2px solid var(--ink); background: var(--surface); }
+.language-switch button, .nav .language-switch button { font: inherit; font-size: 12px; font-weight: 800; color: var(--ink); background: none; border: 0; padding: 3px 8px; cursor: pointer; }
+.language-switch button + button { border-left: 2px solid var(--ink); }
+.language-switch button.active, .nav .language-switch button.active { background: var(--accent); }
+.language-switch.floating { position: fixed; top: 12px; right: 12px; z-index: 20; box-shadow: var(--shadow-small); }
 
 .section { padding: 20px; margin-bottom: 18px; }
 .section-title { margin: 0 0 4px; font-size: 18px; text-transform: uppercase; letter-spacing: 0.02em; }
