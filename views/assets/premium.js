@@ -14,10 +14,13 @@
     gopay: 'Transfer ke GoPay, lalu kirim buktinya.',
     dana: 'Transfer ke DANA, lalu kirim buktinya.'
   };
-  const STATUS_NAMES = { pending: 'Belum dibayar', checking: 'Lagi dicek', paid: 'Lunas', rejected: 'Ditolak', expired: 'Kedaluwarsa' };
-  const STATUS_BADGES = { pending: 'accent', checking: 'accent', paid: 'good', rejected: 'danger', expired: 'danger' };
+  const STATUS_NAMES = { pending: 'Belum dibayar', checking: 'Lagi dicek', paid: 'Lunas', rejected: 'Ditolak', expired: 'Kedaluwarsa', cancelled: 'Dibatalin' };
+  const STATUS_BADGES = { pending: 'accent', checking: 'accent', paid: 'good', rejected: 'danger', expired: 'danger', cancelled: '' };
+  const OPEN_STATUSES = ['pending', 'checking', 'rejected'];
   let availableMethods = [];
   let chosenPackageId = '';
+  // kode pesanan yang belum beres. Selama masih ada, nggak bisa bikin pesanan baru.
+  let openOrderId = '';
   let allPackages = [];
   // pilihan durasi tiap kartu rank: { PREMIUM: id paket, ... }
   const chosenOptionByTier = {};
@@ -99,6 +102,11 @@
   }
 
   function showMethodPicker(packageId) {
+    if (openOrderId) {
+      YannApi.showToast('Selesaikan atau batalin pesanan kamu yang sekarang dulu ya.');
+      openOrderById(openOrderId);
+      return;
+    }
     chosenPackageId = packageId;
     document.querySelectorAll('.package-card').forEach((packageCard) => {
       packageCard.classList.toggle('chosen', packageCard.querySelector('[data-package-id]').dataset.packageId === packageId);
@@ -122,7 +130,7 @@
       ? orders.map((order) => `
           <div class="activity">
             <span><b>${YannApi.escapeText(order.packageName)}</b> · ${METHOD_NAMES[order.method]} · ${formatRupiah(order.total)}<br><span class="muted small-text">${YannApi.formatTime(order.createdAt)}</span></span>
-            <span>${['pending', 'rejected'].includes(order.status) ? `<button type="button" class="link-button" data-open-order="${YannApi.escapeText(order.orderId)}">Buka</button> ` : ''}<span class="badge ${STATUS_BADGES[order.status]}">${STATUS_NAMES[order.status]}</span></span>
+            <span><button type="button" class="link-button" data-open-order="${YannApi.escapeText(order.orderId)}">${OPEN_STATUSES.includes(order.status) ? 'Buka' : 'Invoice'}</button> <span class="badge ${STATUS_BADGES[order.status]}">${STATUS_NAMES[order.status]}</span></span>
           </div>`).join('')
       : '<div class="empty">Belum ada pesanan.</div>';
   }
@@ -155,21 +163,48 @@
       </div>`;
   }
 
+  // rincian invoice pesanan
+  function invoiceHtml(order) {
+    const invoiceRows = [
+      ['Kode', `<span class="key-text">${YannApi.escapeText(order.orderId)}</span> <button type="button" class="link-button" data-copy="${YannApi.escapeText(order.orderId)}">Salin</button>`],
+      ['Paket', YannApi.escapeText(order.packageName)],
+      ['Rank', YannApi.escapeText(order.tier)],
+      ['Durasi', durationText(order)],
+      ['Cara bayar', METHOD_NAMES[order.method]],
+      ['Harga', formatRupiah(order.amount)],
+      ['Biaya', formatRupiah(order.fee)],
+      ['Total', `<b>${formatRupiah(order.total)}</b>`],
+      ['Status', `<span class="badge ${STATUS_BADGES[order.status]}">${STATUS_NAMES[order.status]}</span>`],
+      ['Dibuat', YannApi.formatTime(order.createdAt)]
+    ];
+    if (order.paidAt) invoiceRows.push(['Lunas', YannApi.formatTime(order.paidAt)]);
+    if (order.cancelledAt) invoiceRows.push(['Dibatalin', YannApi.formatTime(order.cancelledAt)]);
+    return `<dl class="invoice-list">${invoiceRows.map(([labelText, valueHtml]) => `<dt>${labelText}</dt><dd>${valueHtml}</dd>`).join('')}</dl>`;
+  }
+
   function renderOrder(order) {
     const orderSection = findPart('order');
     orderSection.hidden = false;
     orderSection.dataset.orderId = order.orderId;
+    orderSection.dataset.status = order.status;
     stopTimers();
     if (order.status === 'paid') {
-      orderSection.innerHTML = `<div class="qris-box"><div class="paid-stamp"><svg viewBox="0 0 52 52" aria-hidden="true"><path d="M12 27 l9 9 l19 -20"/></svg></div><h2 class="section-title">Pembayaran masuk!</h2><p class="muted">${YannApi.escapeText(order.packageName)} udah aktif. Makasih ya.</p></div>`;
+      orderSection.innerHTML = `<div class="qris-box"><div class="paid-stamp"><svg viewBox="0 0 52 52" aria-hidden="true"><path d="M12 27 l9 9 l19 -20"/></svg></div><h2 class="section-title">Pembayaran masuk!</h2><p class="muted">${YannApi.escapeText(order.packageName)} udah aktif. Makasih ya.</p>${invoiceHtml(order)}</div>`;
       return;
     }
     if (order.status === 'expired') {
-      orderSection.innerHTML = '<div class="qris-box"><h2 class="section-title">Pesanannya kedaluwarsa</h2><p class="muted">Santai, tinggal pilih paket lagi buat bikin pesanan baru.</p></div>';
+      orderSection.innerHTML = `<div class="qris-box"><h2 class="section-title">Pesanannya kedaluwarsa</h2><p class="muted">Santai, tinggal pilih paket lagi buat bikin pesanan baru.</p>${invoiceHtml(order)}</div>`;
+      return;
+    }
+    if (order.status === 'cancelled') {
+      const checkAgainHtml = order.method === 'qris_auto'
+        ? '<p class="muted small-text">Keburu bayar QRIS-nya? Tenang, tekan Cek status. Pembayarannya tetap masuk.</p><div class="row actions"><button type="button" class="button small secondary" data-action="check-order">Cek status</button></div>'
+        : '';
+      orderSection.innerHTML = `<div class="qris-box"><h2 class="section-title">Pesanannya dibatalin</h2><p class="muted">Sekarang kamu bisa pilih paket lagi.</p>${checkAgainHtml}${invoiceHtml(order)}</div>`;
       return;
     }
     if (order.status === 'checking') {
-      orderSection.innerHTML = '<div class="qris-box"><h2 class="section-title"><span class="pulse-dot"></span>Bukti udah dikirim</h2><p class="muted">Tunggu bentar ya, lagi dicek. Kalau udah diterima, Premium langsung aktif.</p></div>';
+      orderSection.innerHTML = `<div class="qris-box"><h2 class="section-title"><span class="pulse-dot"></span>Bukti udah dikirim</h2><p class="muted">Tunggu bentar ya, lagi dicek. Kalau udah diterima, Premium langsung aktif.</p><div class="row actions"><button type="button" class="button small secondary" data-action="check-order">Cek status</button></div>${invoiceHtml(order)}</div>`;
       checkTimer = setInterval(() => { if (document.visibilityState === 'visible') checkOrder(order.orderId, false); }, 15000);
       return;
     }
@@ -185,8 +220,13 @@
         ${isAutomatic ? '' : '<div class="muted small-text">Transfer pas sesuai nominal di atas, biar gampang dicek.</div>'}
         <div class="small-text" data-part="countdown"></div>
         ${isAutomatic
-          ? '<div class="row"><button type="button" class="button small" data-action="check-order">Udah bayar? Cek di sini</button></div><div class="muted small-text"><span class="pulse-dot"></span>Nunggu pembayaran, dicek sendiri tiap beberapa detik.</div>'
+          ? '<div class="muted small-text"><span class="pulse-dot"></span>Nunggu pembayaran, dicek sendiri tiap beberapa detik.</div>'
           : proofForm()}
+        <div class="row actions">
+          <button type="button" class="button small" data-action="check-order">Udah bayar? Cek status</button>
+          <button type="button" class="button small secondary danger-text" data-action="cancel-order">Batalin pesanan</button>
+        </div>
+        <details class="invoice-details"><summary>Lihat invoice</summary>${invoiceHtml(order)}</details>
       </div>`;
     function refreshCountdown() {
       const countdownElement = findPart('countdown');
@@ -204,16 +244,36 @@
     orderSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  // cek status pesanan. Render ulang cuma kalau statusnya berubah.
   async function checkOrder(orderId, showWaiting) {
     const checkResult = await YannApi.request('/account/premium/orders/' + encodeURIComponent(orderId));
     if (!checkResult.ok) return YannApi.showToast(checkResult.data.message || 'Gagal ngecek pesanan.');
     const order = checkResult.data.order;
-    if (order.status === 'pending' && showWaiting) return YannApi.showToast('Belum masuk nih. Tunggu sebentar lagi ya.');
-    if (order.status !== 'pending' && order.status !== 'checking') {
-      renderOrder(order);
-      findPart('premium-state').textContent = premiumText(checkResult.data.premium);
-      loadPage(false);
+    if (order.status === findPart('order').dataset.status) {
+      if (!showWaiting) return;
+      if (order.status === 'checking') return YannApi.showToast('Buktinya masih dicek. Sabar bentar ya.');
+      if (order.status === 'cancelled') return YannApi.showToast('Belum ada pembayaran masuk buat pesanan ini.');
+      return YannApi.showToast('Pembayarannya belum masuk nih. Tunggu sebentar lagi ya.');
     }
+    renderOrder(order);
+    findPart('premium-state').textContent = premiumText(checkResult.data.premium);
+    loadPage(false);
+  }
+
+  async function cancelCurrentOrder() {
+    const orderId = findPart('order').dataset.orderId;
+    const confirmed = await YannApi.askConfirm(`Pesanan ${orderId} bakal dibatalin. Kalau udah telanjur bayar, jangan dibatalin ya, tekan Cek status aja.`, {
+      title: 'Batalin pesanan?', confirmText: 'Batalin', cancelText: 'Nggak jadi', danger: true
+    });
+    if (!confirmed) return;
+    const cancelResult = await YannApi.request('/account/premium/orders/' + encodeURIComponent(orderId) + '/cancel', { method: 'POST', body: {} });
+    if (!cancelResult.ok) {
+      YannApi.showToast(cancelResult.data.message || 'Gagal batalin pesanan.');
+      return checkOrder(orderId, false);
+    }
+    YannApi.showToast('Pesanannya udah dibatalin.');
+    renderOrder(cancelResult.data.order);
+    loadPage(false);
   }
 
   async function loadPage(openLatest) {
@@ -228,10 +288,9 @@
     findPart('test-note').hidden = !premiumData.testMode;
     renderPackages(premiumData.packages);
     renderHistory(premiumData.orders);
-    if (openLatest) {
-      const openOrder = premiumData.orders.find((order) => ['pending', 'checking', 'rejected'].includes(order.status));
-      if (openOrder) openOrderById(openOrder.orderId);
-    }
+    const openOrder = premiumData.orders.find((order) => OPEN_STATUSES.includes(order.status));
+    openOrderId = openOrder ? openOrder.orderId : '';
+    if (openLatest && openOrder) openOrderById(openOrder.orderId);
   }
 
   async function openOrderById(orderId) {
@@ -261,7 +320,12 @@
       methodButton.disabled = true;
       const orderResult = await YannApi.request('/account/premium/orders', { method: 'POST', body: { packageId: chosenPackageId, method: methodButton.dataset.method } });
       methodButton.disabled = false;
-      if (!orderResult.ok) return YannApi.showToast(orderResult.data.message || 'Pesanannya gagal dibuat.');
+      if (!orderResult.ok) {
+        YannApi.showToast(orderResult.data.message || 'Pesanannya gagal dibuat.');
+        if (orderResult.data.error === 'ORDER_STILL_OPEN') { findPart('methods').hidden = true; loadPage(true); }
+        return;
+      }
+      openOrderId = orderResult.data.order.orderId;
       findPart('methods').hidden = true;
       renderOrder(orderResult.data.order);
       return loadPage(false);
@@ -273,10 +337,21 @@
     const copyButton = clickEvent.target.closest('[data-copy]');
     if (copyButton) {
       await navigator.clipboard.writeText(copyButton.dataset.copy).catch(() => {});
-      return YannApi.showToast('Nomornya udah disalin.');
+      return YannApi.showToast('Udah disalin.');
     }
 
     if (clickEvent.target.closest('[data-action="check-order"]')) checkOrder(findPart('order').dataset.orderId, true);
+    if (clickEvent.target.closest('[data-action="cancel-order"]')) cancelCurrentOrder();
+  });
+
+  // Cek invoice: buka pesanan sendiri pakai kode
+  findPart('invoice-form').addEventListener('submit', async (submitEvent) => {
+    submitEvent.preventDefault();
+    const orderCode = submitEvent.target.elements.orderCode.value.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,40}$/.test(orderCode)) return YannApi.showToast('Kodenya huruf & angka aja, contoh YPZL3BVPQKS6.');
+    const invoiceResult = await YannApi.request('/account/premium/orders/' + encodeURIComponent(orderCode));
+    if (!invoiceResult.ok) return YannApi.showToast(invoiceResult.status === 404 ? 'Invoice dengan kode itu nggak ada di akun kamu.' : (invoiceResult.data.message || 'Gagal ngecek invoice.'));
+    renderOrder(invoiceResult.data.order);
   });
 
   document.addEventListener('submit', async (submitEvent) => {

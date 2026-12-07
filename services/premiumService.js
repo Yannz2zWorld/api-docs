@@ -8,7 +8,10 @@ const meldapayService = require('./meldapayService');
 const userService = require('./userService');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAXIMUM_OPEN_ORDERS = 3;
+// anti spam: maksimal pesanan baru per jam per user
+const MAXIMUM_NEW_ORDERS_PER_HOUR = 5;
+// status pesanan yang dianggap belum beres. Cuma boleh 1 per user.
+const OPEN_ORDER_STATUSES = ['pending', 'checking', 'rejected'];
 const MANUAL_ORDER_HOURS = 24;
 const PAYMENT_METHODS = ['qris_auto', 'qris_manual', 'gopay', 'dana'];
 // rank yang bisa dibeli, urut dari paling rendah
@@ -53,6 +56,7 @@ function describeOrder(orderRow) {
     status: orderRow.status,
     hasQrCode: Boolean(orderRow.qr_string),
     rejectReason: orderRow.reject_reason || '',
+    cancelledAt: orderRow.cancelled_at || null,
     expiredAt: orderRow.expired_at,
     paidAt: orderRow.paid_at,
     createdAt: orderRow.created_at
@@ -230,6 +234,27 @@ async function savePackage(packageInput) {
 }
 
 // ---------- Pesanan ----------
+function makeStillOpenError(orderId) {
+  const orderText = orderId ? ` (${orderId})` : '';
+  return new PremiumError(409, 'ORDER_STILL_OPEN', `Kamu masih punya pesanan${orderText} yang belum beres. Bayar atau batalin dulu ya.`);
+}
+
+// pesanan yang belum dibayar / ditolak dan udah lewat waktunya jadi expired
+async function expireOldOrders(userId) {
+  await query(
+    `UPDATE premium_orders SET status = 'expired'
+      WHERE user_id = $1 AND status IN ('pending', 'rejected') AND expired_at IS NOT NULL AND expired_at <= NOW()`,
+    [userId]
+  );
+}
+
+async function readOpenOrderRow(userId) {
+  const [openOrderRow] = await query(
+    'SELECT * FROM premium_orders WHERE user_id = $1 AND status = ANY($2::text[]) ORDER BY created_at DESC LIMIT 1',
+    [userId, OPEN_ORDER_STATUSES]
+  );
+  return openOrderRow || null;
+}
 async function createOrder(userId, packageId, method) {
   if (!PAYMENT_METHODS.includes(method)) throw new PremiumError(400, 'BAD_METHOD', 'Pilih cara bayarnya dulu.');
   if (!UUID_PATTERN.test(String(packageId || ''))) throw new PremiumError(400, 'BAD_PACKAGE', 'Paketnya nggak ketemu.');
@@ -242,13 +267,23 @@ async function createOrder(userId, packageId, method) {
   if (readTierPosition(premiumState.permanentTier) >= readTierPosition(packageRow.tier)) {
     throw new PremiumError(400, 'ALREADY_PERMANENT', `Kamu udah punya ${premiumState.permanentTier} permanen, pilih rank yang lebih tinggi ya.`);
   }
-  const [openRow] = await query(
-    `SELECT count(*)::int AS open_count FROM premium_orders
-      WHERE user_id = $1 AND status IN ('pending', 'checking') AND (expired_at IS NULL OR expired_at > NOW())`,
+  // cuma boleh 1 pesanan yang belum beres. Harus dibayar atau dibatalin dulu.
+  await expireOldOrders(userId);
+  const openOrderRow = await readOpenOrderRow(userId);
+  if (openOrderRow) {
+    // QR lama mungkin udah lunas / kedaluwarsa di gateway, cek dulu
+    await syncGatewayStatus(openOrderRow);
+    if (openOrderRow.status === 'expired') {
+      await query(`UPDATE premium_orders SET status = 'expired' WHERE id = $1 AND status = 'pending'`, [openOrderRow.id]);
+    }
+    if (OPEN_ORDER_STATUSES.includes(openOrderRow.status)) throw makeStillOpenError(openOrderRow.id);
+  }
+  const [recentRow] = await query(
+    `SELECT count(*)::int AS order_count FROM premium_orders WHERE user_id = $1 AND created_at > NOW() - interval '1 hour'`,
     [userId]
   );
-  if (openRow.open_count >= MAXIMUM_OPEN_ORDERS) {
-    throw new PremiumError(429, 'TOO_MANY_OPEN', 'Kamu masih punya pesanan yang belum beres. Selesaikan atau tunggu kedaluwarsa dulu ya.');
+  if (recentRow.order_count >= MAXIMUM_NEW_ORDERS_PER_HOUR) {
+    throw new PremiumError(429, 'TOO_MANY_ORDERS', 'Kebanyakan bikin pesanan. Tunggu sejam lagi ya.');
   }
 
   const orderValues = {
@@ -265,27 +300,37 @@ async function createOrder(userId, packageId, method) {
     orderValues.qrString = gatewayInvoice.qr_string || null;
     orderValues.expiredAt = gatewayInvoice.expired_at || null;
   }
-  const [orderRow] = await query(
-    `INSERT INTO premium_orders (id, user_id, package_id, package_name, tier, duration_days, method, amount, fee, total, net_amount,
-            gateway_invoice_id, qr_string, expired_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
-    [
-      orderValues.orderId, userId, packageRow.id, packageRow.name, packageRow.tier, packageRow.duration_days, method,
-      orderValues.amount, orderValues.fee, orderValues.total, orderValues.netAmount,
-      orderValues.gatewayInvoiceId, orderValues.qrString, orderValues.expiredAt
-    ]
-  );
+  let orderRow;
+  try {
+    [orderRow] = await query(
+      `INSERT INTO premium_orders (id, user_id, package_id, package_name, tier, duration_days, method, amount, fee, total, net_amount,
+              gateway_invoice_id, qr_string, expired_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
+      [
+        orderValues.orderId, userId, packageRow.id, packageRow.name, packageRow.tier, packageRow.duration_days, method,
+        orderValues.amount, orderValues.fee, orderValues.total, orderValues.netAmount,
+        orderValues.gatewayInvoiceId, orderValues.qrString, orderValues.expiredAt
+      ]
+    );
+  } catch (error) {
+    // 2 request barengan: index unik di database yang nolak yang kedua
+    if (error.code === '23505') throw makeStillOpenError(null);
+    throw error;
+  }
   return describeOrder(orderRow);
 }
 
 // tandai lunas + kasih rank paketnya. Satu query, aman dipanggil berkali-kali (webhook retry).
 // Paket 30 hari: masa aktif nambah. Kalau rank 30 hari yang masih aktif lebih tinggi, rank-nya nggak turun.
 // Paket permanen: masuk ke permanent_tier (nggak turun juga). Rank 30 hari yang lagi jalan dibiarin sampai habis.
+// Owner (reviewerId diisi) nggak bisa nerima pesanan yang udah dibatalin user.
+// Gateway bisa: kalau user tetap bayar QRIS-nya abis batalin, uangnya udah masuk, jadi rank tetap dikasih.
 async function markOrderPaid(orderId, netAmount, reviewerId = null) {
+  const payableStatuses = reviewerId ? ['pending', 'checking', 'expired'] : ['pending', 'checking', 'expired', 'cancelled'];
   const updatedRows = await query(
     `WITH paid_order AS (
        UPDATE premium_orders SET status = 'paid', paid_at = NOW(), net_amount = COALESCE($2, net_amount, amount), reviewed_by = $3
-        WHERE id = $1 AND status IN ('pending', 'checking', 'expired')
+        WHERE id = $1 AND status = ANY($5::text[])
         RETURNING user_id, duration_days, tier
      )
      UPDATE users SET
@@ -309,7 +354,7 @@ async function markOrderPaid(orderId, netAmount, reviewerId = null) {
             updated_at = NOW()
        FROM paid_order WHERE users.id = paid_order.user_id
      RETURNING users.id`,
-    [orderId, netAmount !== null && netAmount !== undefined && Number.isFinite(Number(netAmount)) ? Number(netAmount) : null, reviewerId, PACKAGE_TIERS]
+    [orderId, netAmount !== null && netAmount !== undefined && Number.isFinite(Number(netAmount)) ? Number(netAmount) : null, reviewerId, PACKAGE_TIERS, payableStatuses]
   );
   return updatedRows.length > 0;
 }
@@ -326,30 +371,68 @@ async function readOrderRow(userId, orderId) {
   return orderRow || null;
 }
 
-// pesanan user. QRIS otomatis yang masih pending dicek langsung ke gateway (jalan walau webhook
-// belum diatur). Pesanan manual yang lewat waktu jadi expired.
+// QRIS otomatis yang belum lunas dicek langsung ke gateway (jalan walau webhook belum diatur).
+// Yang udah dibatalin juga dicek, siapa tau QR-nya keburu dibayar. Balikin true kalau ternyata lunas.
+async function syncGatewayStatus(orderRow) {
+  if (orderRow.method !== 'qris_auto' || !orderRow.gateway_invoice_id || !['pending', 'cancelled'].includes(orderRow.status)) return false;
+  try {
+    const gatewayInvoice = await meldapayService.readInvoiceStatus(orderRow.gateway_invoice_id);
+    if (gatewayInvoice.status === 'paid' && Number(gatewayInvoice.amount) === orderRow.amount) {
+      await markOrderPaid(orderRow.id, gatewayInvoice.net_amount);
+      orderRow.status = 'paid';
+      return true;
+    }
+    if (gatewayInvoice.status === 'expired' && orderRow.status === 'pending') orderRow.status = 'expired';
+  } catch (error) {
+    // gateway down, pakai status yang ada di db
+  }
+  return false;
+}
+
+// pesanan user (sekaligus invoice-nya). Yang belum dibayar / ditolak dan lewat waktu jadi expired.
 async function readOrderForUser(userId, orderId) {
   const orderRow = await readOrderRow(userId, orderId);
   if (!orderRow) return null;
-  if (orderRow.status === 'pending' && orderRow.method === 'qris_auto' && orderRow.gateway_invoice_id) {
-    try {
-      const gatewayInvoice = await meldapayService.readInvoiceStatus(orderRow.gateway_invoice_id);
-      if (gatewayInvoice.status === 'paid' && Number(gatewayInvoice.amount) === orderRow.amount) {
-        await markOrderPaid(orderRow.id, gatewayInvoice.net_amount);
-        orderRow.status = 'paid';
-      } else if (gatewayInvoice.status === 'expired') {
-        orderRow.status = 'expired';
-      }
-    } catch (error) {
-      // gateway down, pakai status yang ada di db
-    }
+  await syncGatewayStatus(orderRow);
+  if (['pending', 'rejected'].includes(orderRow.status) && orderRow.expired_at && new Date(orderRow.expired_at) <= new Date()) {
+    orderRow.status = 'expired';
   }
-  if (orderRow.status === 'pending' && orderRow.expired_at && new Date(orderRow.expired_at) <= new Date()) orderRow.status = 'expired';
   if (orderRow.status === 'expired') {
-    await query(`UPDATE premium_orders SET status = 'expired' WHERE id = $1 AND status = 'pending'`, [orderRow.id]);
+    await query(`UPDATE premium_orders SET status = 'expired' WHERE id = $1 AND status IN ('pending', 'rejected')`, [orderRow.id]);
   }
   const paymentSettings = await readPaymentSettings();
   return { ...describeOrder(orderRow), target: describePaymentTarget(orderRow.method, paymentSettings) };
+}
+
+// batalin pesanan sendiri. Yang buktinya lagi dicek owner nggak bisa dibatalin.
+async function cancelOrder(userId, orderId) {
+  const orderRow = await readOrderRow(userId, orderId);
+  if (!orderRow) throw new PremiumError(404, 'NOT_FOUND', 'Pesanannya nggak ketemu.');
+  if (orderRow.status === 'checking') throw new PremiumError(400, 'ORDER_CHECKING', 'Bukti bayarnya lagi dicek, tunggu hasilnya ya.');
+  if (!['pending', 'rejected'].includes(orderRow.status)) throw new PremiumError(400, 'ORDER_CLOSED', 'Pesanan ini udah selesai, nggak bisa dibatalin.');
+  // QR-nya mungkin udah dibayar, cek dulu sebelum dibatalin
+  if (await syncGatewayStatus(orderRow)) {
+    throw new PremiumError(400, 'ORDER_ALREADY_PAID', 'Pesanan ini ternyata udah dibayar, jadi nggak dibatalin. Rank kamu udah aktif.');
+  }
+  const cancelledRows = await query(
+    `UPDATE premium_orders SET status = 'cancelled', cancelled_at = NOW()
+      WHERE id = $1 AND user_id = $2 AND status IN ('pending', 'rejected') RETURNING id`,
+    [orderRow.id, userId]
+  );
+  if (!cancelledRows.length) throw new PremiumError(409, 'ORDER_CHANGED', 'Status pesanannya baru aja berubah. Refresh dulu ya.');
+}
+
+// Dev Panel: cari invoice siapa aja pakai kode pesanan
+async function readOrderForOwner(orderId) {
+  const [orderRow] = await query('SELECT user_id FROM premium_orders WHERE id = $1', [String(orderId).slice(0, 40)]);
+  if (!orderRow) return null;
+  const order = await readOrderForUser(orderRow.user_id, orderId);
+  const [detailRow] = await query(
+    `SELECT users.email, EXISTS (SELECT 1 FROM premium_order_proofs WHERE order_id = $1) AS has_proof
+       FROM premium_orders JOIN users ON users.id = premium_orders.user_id WHERE premium_orders.id = $1`,
+    [String(orderId).slice(0, 40)]
+  );
+  return { ...order, email: detailRow.email, hasProof: detailRow.has_proof };
 }
 
 async function readOrderQrString(userId, orderId) {
@@ -362,7 +445,7 @@ async function saveOrderProof(userId, orderId, image) {
   if (!orderRow) throw new PremiumError(404, 'NOT_FOUND', 'Pesanannya nggak ketemu.');
   if (orderRow.method === 'qris_auto') throw new PremiumError(400, 'NO_PROOF_NEEDED', 'QRIS otomatis nggak perlu bukti, statusnya dicek sendiri.');
   if (orderRow.status !== 'pending' && orderRow.status !== 'rejected') throw new PremiumError(400, 'ORDER_CLOSED', 'Pesanan ini udah nggak bisa dikirimi bukti.');
-  if (orderRow.status === 'pending' && orderRow.expired_at && new Date(orderRow.expired_at) <= new Date()) {
+  if (orderRow.expired_at && new Date(orderRow.expired_at) <= new Date()) {
     throw new PremiumError(400, 'ORDER_EXPIRED', 'Pesanannya udah kedaluwarsa. Bikin pesanan baru ya.');
   }
   await query(
@@ -370,7 +453,12 @@ async function saveOrderProof(userId, orderId, image) {
      ON CONFLICT (order_id) DO UPDATE SET mime = EXCLUDED.mime, size_bytes = EXCLUDED.size_bytes, data = EXCLUDED.data, created_at = NOW()`,
     [orderRow.id, image.mime, image.data.length, image.data]
   );
-  await query(`UPDATE premium_orders SET status = 'checking', reject_reason = NULL WHERE id = $1`, [orderRow.id]);
+  // status dicek lagi di sini, biar pesanan yang barengan dibatalin / lunas nggak ketimpa
+  const checkingRows = await query(
+    `UPDATE premium_orders SET status = 'checking', reject_reason = NULL WHERE id = $1 AND status IN ('pending', 'rejected') RETURNING id`,
+    [orderRow.id]
+  );
+  if (!checkingRows.length) throw new PremiumError(409, 'ORDER_CHANGED', 'Status pesanannya baru aja berubah. Refresh dulu ya.');
 }
 
 async function readOrderProof(orderId) {
@@ -380,9 +468,10 @@ async function readOrderProof(orderId) {
 
 async function rejectOrder(orderId, rejectReason, reviewerId) {
   const updatedRows = await query(
-    `UPDATE premium_orders SET status = 'rejected', reject_reason = $2, reviewed_by = $3
+    `UPDATE premium_orders SET status = 'rejected', reject_reason = $2, reviewed_by = $3,
+            expired_at = NOW() + make_interval(hours => $4)
       WHERE id = $1 AND status = 'checking' RETURNING id`,
-    [orderId, String(rejectReason || '').trim().slice(0, 200) || 'Bukti bayarnya belum sesuai.', reviewerId]
+    [orderId, String(rejectReason || '').trim().slice(0, 200) || 'Bukti bayarnya belum sesuai.', reviewerId, MANUAL_ORDER_HOURS]
   );
   return updatedRows.length > 0;
 }
@@ -421,6 +510,6 @@ module.exports = {
   readPaymentSettings, listAvailableMethods, readPaymentSettingsProblem, savePaymentSettings,
   saveQrisManualImage, deleteQrisManualImage, readQrisManualImage,
   listPackages, readPackageProblem, savePackage,
-  createOrder, markOrderPaid, markGatewayInvoicePaid, readOrderForUser, readOrderQrString,
+  createOrder, cancelOrder, markOrderPaid, markGatewayInvoicePaid, readOrderForUser, readOrderForOwner, readOrderQrString,
   saveOrderProof, readOrderProof, rejectOrder, listUserOrders, listRecentOrders, readIncomeSummary
 };

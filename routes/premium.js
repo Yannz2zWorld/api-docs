@@ -71,13 +71,30 @@ router.post('/account/premium/orders', apiNeedsLogin, async (request, response, 
   }
 });
 
+// kode pesanan diketik user (Cek invoice): huruf kecil & spasi dirapihin
+function readOrderCode(request) {
+  return String(request.params.orderId || '').trim().toUpperCase().slice(0, 40);
+}
+
+// detail pesanan = invoice. Cuma invoice punya sendiri.
 router.get('/account/premium/orders/:orderId', apiNeedsLogin, async (request, response, next) => {
   try {
-    const order = await premiumService.readOrderForUser(request.account.id, request.params.orderId);
+    const order = await premiumService.readOrderForUser(request.account.id, readOrderCode(request));
     if (!order) return response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Pesanannya nggak ketemu.' });
     response.json({ success: true, order, premium: await premiumService.readUserPremium(request.account.id) });
   } catch (error) {
     next(error);
+  }
+});
+
+router.post('/account/premium/orders/:orderId/cancel', apiNeedsLogin, async (request, response, next) => {
+  try {
+    const orderCode = readOrderCode(request);
+    await premiumService.cancelOrder(request.account.id, orderCode);
+    await writeAudit(request, 'cancel_order', 'order', orderCode);
+    response.json({ success: true, order: await premiumService.readOrderForUser(request.account.id, orderCode) });
+  } catch (error) {
+    sendPremiumError(response, error, next);
   }
 });
 
@@ -217,6 +234,17 @@ router.delete('/panel/api/premium/qris-manual', apiNeedsOwner, async (request, r
 router.get('/panel/api/premium/orders/:orderId/proof', apiNeedsOwner, async (request, response, next) => {
   try {
     sendImage(response, await premiumService.readOrderProof(request.params.orderId));
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Dev Panel: Cek invoice siapa aja
+router.get('/panel/api/premium/orders/:orderId', apiNeedsOwner, async (request, response, next) => {
+  try {
+    const order = await premiumService.readOrderForOwner(readOrderCode(request));
+    if (!order) return response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Invoice dengan kode itu nggak ada.' });
+    response.json({ success: true, order });
   } catch (error) {
     next(error);
   }

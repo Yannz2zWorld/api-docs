@@ -24,7 +24,7 @@ migrations/    SQL buat Neon
 
 ## Deploy
 
-1. Jalanin di Neon SQL Editor, urut: `026_rebuild.sql` → `027_premium.sql` → `028_freedom_apikey.sql` → `029_package_tier.sql` → `030_permanent_benefit.sql`.
+1. Jalanin di Neon SQL Editor, urut: `026_rebuild.sql` → `027_premium.sql` → `028_freedom_apikey.sql` → `029_package_tier.sql` → `030_permanent_benefit.sql` → `031_cancel_order.sql`.
 2. Isi env di Vercel, contohnya di `.env.example`.
 3. Push ke `main`, Vercel deploy sendiri.
 4. Domain `apiz2z.web.id`: Vercel → Settings → Domains.
@@ -40,6 +40,9 @@ Cara bayar cuma muncul kalau udah diisi. Nama gateway nggak pernah tampil di web
   Callback URL di dashboard Meldapay: `https://apiz2z.web.id/webhooks/payment`.
   Tanpa webhook pun tetap kedeteksi, halaman Premium ngecek tiap 5 detik.
 - **QRIS manual, GoPay, DANA**: Dev Panel → Premium → Cara bayar. Pembeli upload bukti, kamu Terima / Tolak di "Perlu dicek".
+- **Pesanan**: tiap user cuma boleh punya 1 pesanan yang belum beres (dijaga index unik di database).
+  Mau ganti paket, batalin dulu. Maksimal 5 pesanan baru per jam. QRIS yang tetap dibayar abis dibatalin tetap masuk.
+  Cek invoice pakai kode pesanan: di halaman Price (punya sendiri) dan Dev Panel → Premium (siapa aja).
 - **Paket**: Dev Panel → Premium → Paket Premium. Tiap paket pilih rank-nya (PREMIUM / SULTAN / SEPUH / FREEDOM),
   30 hari atau permanen.
 - **Endpoint Premium**: kasih `premium: true` di file plugin. Di Docs otomatis dikunci buat yang belum Premium,

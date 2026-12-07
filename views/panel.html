@@ -121,6 +121,14 @@
           <div class="list" data-part="package-list"></div>
         </section>
         <section class="card section">
+          <h2 class="section-title">Cek invoice</h2>
+          <form class="row invoice-form" data-part="invoice-form">
+            <input class="input" name="orderCode" maxlength="40" placeholder="Kode pesanan, contoh YPZL3BVPQKS6" autocomplete="off" required>
+            <button type="submit" class="button small">Cek</button>
+          </form>
+          <div data-part="invoice-result"></div>
+        </section>
+        <section class="card section">
           <h2 class="section-title">Pesanan terbaru</h2>
           <div data-part="order-list"></div>
         </section>
