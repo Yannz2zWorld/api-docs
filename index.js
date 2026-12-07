@@ -188,10 +188,10 @@ function sendPage(response, pageName, statusCode = 200) {
     pageCache.set(pageName, pageHtml);
   }
   let pageHtml = pageCache.get(pageName);
-  // animasi pembuka: diputar lagi kalau udah lewat 1 menit dari animasi terakhir (cookie hangus sendiri setelah 60 detik)
+  // animasi pembuka: diputar lagi kalau udah lewat 10 detik dari animasi terakhir (cookie hangus sendiri setelah 10 detik)
   if (!['404', 'maintenance'].includes(pageName) && !/(?:^|;\s*)yannz_intro=1/.test(response.req.headers.cookie || '')) {
     pageHtml = pageHtml.replace('<html lang="id">', '<html lang="id" class="intro">');
-    response.append('Set-Cookie', 'yannz_intro=1; Max-Age=60; Path=/; SameSite=Lax; Secure; HttpOnly');
+    response.append('Set-Cookie', 'yannz_intro=1; Max-Age=10; Path=/; SameSite=Lax; Secure; HttpOnly');
   }
   response.status(statusCode).set('Cache-Control', 'no-store').type('html').send(pageHtml);
 }

@@ -395,7 +395,7 @@ footer.footer a { color: var(--ink-soft); margin: 0 6px; }
    Cuma transform/opacity (plus clip-path/stroke sekali jalan) biar enteng di HP.
    Semua mati kalau HP pakai "kurangi animasi". */
 
-/* 1. Animasi masuk 5 detik: pembuka web (lagi tiap lewat 1 menit) dan abis login.
+/* 1. Animasi masuk 5 detik: pembuka web (lagi tiap lewat 10 detik) dan abis login.
    Dibangun common.js (playEntrance): alamat diketik, respon JSON asli muncul baris per baris,
    lalu jendela request diganti logo + judul. Nggak bisa dilewati.
    html.intro::before cuma nutup layar sampai JS siap; kalau JS gagal, tutupnya tetap hilang sendiri. */
