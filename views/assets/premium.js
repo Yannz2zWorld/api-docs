@@ -18,6 +18,9 @@
   const STATUS_BADGES = { pending: 'accent', checking: 'accent', paid: 'good', rejected: 'danger', expired: 'danger' };
   let availableMethods = [];
   let chosenPackageId = '';
+  let allPackages = [];
+  // pilihan durasi tiap kartu rank: { PREMIUM: id paket, ... }
+  const chosenOptionByTier = {};
   let checkTimer = null;
   let countdownTimer = null;
 
@@ -57,22 +60,41 @@
     clearInterval(countdownTimer);
   }
 
+  // 1 kartu per rank, isinya pilihan durasi (30 hari / Permanen)
+  function groupPackagesByTier(packages) {
+    return TIER_ORDER
+      .map((tierName) => ({ tier: tierName, options: packages.filter((premiumPackage) => premiumPackage.tier === tierName) }))
+      .filter((tierGroup) => tierGroup.options.length);
+  }
+
+  function tierTitle(tierName) {
+    return 'Paket ' + tierName.charAt(0) + tierName.slice(1).toLowerCase();
+  }
+
   function renderPackages(packages) {
+    allPackages = packages;
     const packageContainer = findPart('packages');
     if (!availableMethods.length) {
       packageContainer.innerHTML = '<div class="empty">Pembayaran belum dibuka. Cek lagi nanti ya.</div>';
       return;
     }
-    packageContainer.innerHTML = packages.length
-      ? packages.map((premiumPackage) => `
-          <div class="tile package-card${premiumPackage.id === chosenPackageId ? ' chosen' : ''}">
-            <span class="badge good">${YannApi.escapeText(premiumPackage.tier)}</span>
-            <div class="list-title">${YannApi.escapeText(premiumPackage.name)}</div>
-            <div class="package-price">${formatRupiah(premiumPackage.price)}</div>
-            <div class="muted small-text">${durationText(premiumPackage)}</div>
-            <ul class="benefit-list">${benefitLines(premiumPackage).map((benefitText) => `<li>${YannApi.escapeText(benefitText)}</li>`).join('')}</ul>
-            <button type="button" class="button small" data-package-id="${premiumPackage.id}">Pilih</button>
-          </div>`).join('')
+    const tierGroups = groupPackagesByTier(packages);
+    packageContainer.innerHTML = tierGroups.length
+      ? tierGroups.map((tierGroup) => {
+          const chosenOption = tierGroup.options.find((option) => option.id === chosenOptionByTier[tierGroup.tier]) || tierGroup.options[0];
+          return `
+          <div class="tile package-card${chosenOption.id === chosenPackageId ? ' chosen' : ''}">
+            <span class="badge good">${YannApi.escapeText(tierGroup.tier)}</span>
+            <div class="list-title">${tierTitle(tierGroup.tier)}</div>
+            <div class="chips package-options">
+              ${tierGroup.options.map((option) => `
+                <button type="button" class="${option.id === chosenOption.id ? 'active' : ''}" data-tier="${tierGroup.tier}" data-package-option="${option.id}">${durationText(option)}</button>`).join('')}
+            </div>
+            <div class="package-price">${formatRupiah(chosenOption.price)}</div>
+            <ul class="benefit-list">${benefitLines(chosenOption).map((benefitText) => `<li>${YannApi.escapeText(benefitText)}</li>`).join('')}</ul>
+            <button type="button" class="button small" data-package-id="${chosenOption.id}">Pilih</button>
+          </div>`;
+        }).join('')
       : '<div class="empty">Paketnya belum ada.</div>';
   }
 
@@ -219,6 +241,18 @@
   }
 
   document.addEventListener('click', async (clickEvent) => {
+    // ganti durasi di kartu rank. Kalau kartu ini lagi dipilih, pilihan bayarnya ikut pindah.
+    const optionButton = clickEvent.target.closest('[data-package-option]');
+    if (optionButton) {
+      const previousOptionId = chosenOptionByTier[optionButton.dataset.tier];
+      const cardWasChosen = Boolean(chosenPackageId) && allPackages.some((premiumPackage) =>
+        premiumPackage.id === chosenPackageId && premiumPackage.tier === optionButton.dataset.tier);
+      chosenOptionByTier[optionButton.dataset.tier] = optionButton.dataset.packageOption;
+      if (cardWasChosen && previousOptionId !== optionButton.dataset.packageOption) chosenPackageId = optionButton.dataset.packageOption;
+      renderPackages(allPackages);
+      return;
+    }
+
     const packageButton = clickEvent.target.closest('[data-package-id]');
     if (packageButton) return showMethodPicker(packageButton.dataset.packageId);
 
