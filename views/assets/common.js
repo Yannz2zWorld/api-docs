@@ -471,7 +471,7 @@ window.YannApi = (function () {
   }
 
   // Animasi masuk 5 detik: alamat API diketik, respon JSON muncul baris per baris, lalu logo + judul.
-  // Dipakai buat pembuka web (sekali per sesi) dan abis login. Nggak bisa dilewati.
+  // Dipakai buat pembuka web (lagi tiap lewat 1 menit) dan abis login. Nggak bisa dilewati.
   const ENTRANCE_MILLISECONDS = 5000;
   let entranceScreen = null;
 
@@ -516,7 +516,7 @@ window.YannApi = (function () {
     setTimeout(() => { if (entranceScreen === playingScreen) closeEntrance(); }, ENTRANCE_MILLISECONDS);
   }
 
-  // Pembuka web: server ngasih class "intro" di <html> buat kunjungan pertama per sesi.
+  // Pembuka web: server ngasih class "intro" di <html> kalau udah lewat 1 menit dari animasi terakhir.
   // Kalau barusan login, yang diputar animasi "Halo, nama!" aja (di setupTopbar).
   if (document.documentElement.classList.contains('intro') && !/(?:^|;\s*)yannz_welcome=1/.test(document.cookie)) {
     playEntrance('Yannz API', 'API simpel buat bot dan project kamu');
