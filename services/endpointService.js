@@ -10,6 +10,7 @@ const apiKeyService = require('./apiKeyService');
 const premiumService = require('./premiumService');
 const { loadAccount } = require('../lib/session');
 const { query } = require('../lib/db');
+const { readKyzzAccess, isKyzzPathOpen } = require('../lib/kyzzProxy');
 
 const PLUGIN_FOLDER = path.join(__dirname, '..', 'plugin');
 const loadedEndpoints = [];
@@ -224,8 +225,13 @@ function makeEndpointHandler(endpoint) {
         const cloneAnswer = await runClones(endpoint, requiredTier, givenValues, request);
         if (cloneAnswer.found) return response.json({ status: true, creator: settings.creatorName, result: cloneAnswer.result });
       }
-      const statusCode = Number(error && error.statusCode) || 500;
-      const publicMessage = (error && error.publicMessage) || 'Endpoint lagi error. Coba lagi nanti ya.';
+      let statusCode = Number(error && error.statusCode) || 500;
+      let publicMessage = (error && error.publicMessage) || 'Endpoint lagi error. Coba lagi nanti ya.';
+      // sumber nolak apikey kita: jawab singkat aja, jangan bocorin detail sumbernya
+      if (statusCode === 401 || statusCode === 403) {
+        statusCode = 503;
+        publicMessage = 'Endpoint ini lagi nggak tersedia. Coba lagi nanti ya.';
+      }
       if (!response.headersSent) response.status(statusCode).json({ status: false, creator: settings.creatorName, message: publicMessage });
     }
   };
@@ -284,10 +290,18 @@ function compareByCategoryAndName(firstEndpoint, secondEndpoint) {
     || firstEndpoint.name.localeCompare(secondEndpoint.name, 'id', { sensitivity: 'base' });
 }
 
+// endpoint kyzz yang butuh apikey premium di kyzz, padahal apikey kita belum sampai.
+// Path kyzz = path endpoint tanpa akhiran -v2 (akhiran itu cuma dipake kalau path-nya bentrok).
+function isLockedAtSource(endpoint, kyzzAccess) {
+  return endpoint.source === 'kyzz' && !isKyzzPathOpen(endpoint.path.replace(/-v2$/, ''), kyzzAccess);
+}
+
 async function listEndpoints() {
   const settingMap = await readEndpointSettings();
+  const kyzzAccess = await readKyzzAccess();
   const visibleEndpoints = new Set(loadedEndpoints
-    .filter((endpoint) => !settingMap.get(endpoint.path)?.hidden && !settingMap.get(endpoint.path)?.deleted));
+    .filter((endpoint) => !settingMap.get(endpoint.path)?.hidden && !settingMap.get(endpoint.path)?.deleted
+      && !isLockedAtSource(endpoint, kyzzAccess)));
   return loadedEndpoints
     .filter((endpoint) => visibleEndpoints.has(endpoint)
       && cloneGroups.get(readCloneKey(endpoint)).find((cloneEndpoint) => visibleEndpoints.has(cloneEndpoint)) === endpoint)
@@ -298,6 +312,7 @@ async function listEndpoints() {
 // buat Dev Panel: semua endpoint, lengkap sama isi file & setelan Panel-nya
 async function listEndpointsForPanel() {
   const settingMap = await readEndpointSettings(true);
+  const kyzzAccess = await readKyzzAccess();
   return loadedEndpoints.map((endpoint) => {
     const settingRow = settingMap.get(endpoint.path);
     return {
@@ -312,6 +327,7 @@ async function listEndpointsForPanel() {
       customRequiredTier: (settingRow && settingRow.required_tier) || '',
       hidden: Boolean(settingRow && settingRow.hidden),
       deleted: Boolean(settingRow && settingRow.deleted),
+      lockedAtSource: isLockedAtSource(endpoint, kyzzAccess),
       source: endpoint.source || 'local'
     };
   }).sort(compareByCategoryAndName);

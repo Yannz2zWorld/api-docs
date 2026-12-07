@@ -36,17 +36,12 @@
   // ikon gembok (bentuknya sama kayak gembok di Chrome), dipake di badge & keterangan
   const LOCK_ICON = '<svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1v2z"/></svg>';
 
-  // keterangan kenapa endpoint dikunci, beda buat yang belum masuk, masih Free, atau rank-nya belum cukup
+  // keterangan singkat endpoint yang dikunci
   function lockedHtml(endpoint) {
     const planText = endpoint.requiredTier === 'PREMIUM' ? 'member Premium' : `rank ${endpoint.requiredTier} ke atas`;
-    let reasonText;
-    if (!isLoggedIn) reasonText = `Fitur ini cuma bisa dipakai ${planText}. Masuk dulu ya, biar kami bisa cek plan kamu.`;
-    else if (!userPremium.isPremium) reasonText = `Fitur ini cuma bisa dipakai ${planText}, sedangkan akun kamu sekarang masih Free. Begitu upgrade, kuncinya langsung kebuka, bisa dicoba di sini atau lewat apikey.`;
-    else reasonText = `Fitur ini cuma bisa dipakai ${planText}, dan rank kamu sekarang belum sampai. Naikin rank dulu, nanti langsung kebuka.`;
-    const actionHtml = isLoggedIn
-      ? '<a class="button small" href="/price">Lihat paket</a>'
-      : '<a class="button small" href="/?next=/docs">Masuk</a>';
-    return `<div class="locked"><p class="locked-title">${LOCK_ICON}Endpoint ini dikunci</p><p class="small-text muted">${reasonText}</p><p class="small-text muted">Endpoint lain yang gratis tetap bisa kamu pakai kayak biasa.</p>${actionHtml}</div>`;
+    return isLoggedIn
+      ? `<div class="locked"><p class="locked-title">${LOCK_ICON}Locked</p><p class="small-text muted">Khusus ${planText}.</p><a class="button small" href="/price">Lihat paket</a></div>`
+      : `<div class="locked"><p class="locked-title">${LOCK_ICON}Locked</p><p class="small-text muted">Khusus ${planText}. Masuk dulu ya.</p><a class="button small" href="/?next=/docs">Masuk</a></div>`;
   }
 
   // kartu cuma bikin judulnya dulu. Isinya (form, URL, cURL) baru dibikin pas kartu dibuka,

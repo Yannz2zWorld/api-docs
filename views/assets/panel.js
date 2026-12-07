@@ -741,6 +741,7 @@
       sourceBadge,
       endpoint.deleted ? '<span class="badge danger">Dihapus</span>' : '',
       endpoint.hidden ? '<span class="badge">Disembunyiin</span>' : '',
+      endpoint.lockedAtSource ? '<span class="badge danger" title="Muncul lagi sendiri begitu apikey kyzz udah premium">Butuh apikey premium di sumber</span>' : '',
       hasCustom && !endpoint.deleted && !endpoint.hidden ? '<span class="badge">Diedit</span>' : ''
     ].join('');
     const isEditing = editingEndpointPath === endpoint.path;

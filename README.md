@@ -93,6 +93,9 @@ Path kyzz yang bentrok sama endpoint lama dikasih akhiran `-v2`.
 (urutan: lokal, nexray, theresav, kyzz). Kalau yang utama error dari sumbernya, request otomatis dicoba ke clone berikutnya.
 Path clone tetap jalan kalau dipanggil langsung. Diatur di `services/endpointService.js`.
 Daftar endpoint di Docs dan Panel diurutkan A–Z (kategori, lalu nama).
+**Apikey sumber belum premium**: role apikey kyzz & daftar endpoint premium kyzz dicek tiap 30 menit (`lib/kyzzProxy.js`).
+Endpoint yang butuh role lebih tinggi disembunyiin dari Docs dan dijawab 503 "lagi nggak tersedia"; begitu apikey kyzz naik, kebuka sendiri.
+Di Panel ditandai "Butuh apikey premium di sumber". Error 401/403 dari sumber mana pun dijawab singkat tanpa detail.
 Kategori yang mirip digabung lewat `CATEGORY_MERGES` di `services/endpointService.js` (misal Anime Hen → Anime, Ephoto/Textpro/Canvas → Maker).
 
 **Bahasa**: tombol EN / Indo di pojok atas tiap halaman. Teks asli web bahasa Indonesia; terjemahan Inggrisnya
