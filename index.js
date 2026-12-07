@@ -1,6 +1,6 @@
 'use strict';
 // Server utama Yannz API (Express di Vercel).
-// Halaman: / login, /home, /docs, /premium, /panel (khusus owner).
+// Halaman: / login, /home, /docs, /price, /panel (khusus owner).
 // Endpoint diambil dari folder plugin/, formatnya ada di plugin/README.md.
 require('dotenv').config({ quiet: true });
 const express = require('express');
@@ -191,13 +191,14 @@ app.get('/', async (request, response, next) => {
 });
 app.get('/home', pageNeedsLogin, (request, response) => sendPage(response, 'home'));
 app.get('/docs', (request, response) => sendPage(response, 'docs'));
-app.get('/premium', pageNeedsLogin, (request, response) => sendPage(response, 'premium'));
+app.get('/price', pageNeedsLogin, (request, response) => sendPage(response, 'premium'));
 app.get('/panel', pageNeedsLogin, (request, response) => {
   if (!request.account.isOwner) return sendPage(response, '404', 404);
   sendPage(response, 'panel');
 });
 // alamat versi lama dialihin
-app.get(['/api', '/owner', '/developer', '/owner-login', '/developer-login'], (request, response) => {
+app.get(['/api', '/premium', '/owner', '/developer', '/owner-login', '/developer-login'], (request, response) => {
+  if (request.path === '/premium') return response.redirect(301, '/price');
   response.redirect(request.path === '/api' ? '/docs' : request.path.endsWith('login') ? '/' : '/panel');
 });
 

@@ -25,7 +25,7 @@
 
   function lockedHtml() {
     return isLoggedIn
-      ? '<div class="locked"><p class="small-text">Endpoint ini khusus Premium.</p><a class="button small" href="/premium">Buka Premium</a></div>'
+      ? '<div class="locked"><p class="small-text">Endpoint ini khusus Premium.</p><a class="button small" href="/price">Lihat paket</a></div>'
       : '<div class="locked"><p class="small-text">Endpoint ini khusus Premium. Masuk dulu ya.</p><a class="button small" href="/?next=/docs">Masuk</a></div>';
   }
 

@@ -41,12 +41,12 @@ async function checkPremiumAccess(request, response) {
     const keyOwner = await apiKeyService.findKeyOwner(givenKey);
     if (!keyOwner || keyOwner.userStatus !== 'active') return { statusCode: 401, message: 'API key-nya salah atau udah nggak berlaku.' };
     const premiumState = premiumService.readPremiumState({ email: keyOwner.email, tier: keyOwner.tier, tier_expires_at: keyOwner.tierExpiresAt });
-    return premiumState.isPremium ? null : { statusCode: 403, message: 'Endpoint ini khusus Premium. Ambil paketnya di /premium.' };
+    return premiumState.isPremium ? null : { statusCode: 403, message: 'Endpoint ini khusus Premium. Ambil paketnya di /price.' };
   }
   const account = await loadAccount(request, response).catch(() => null);
   if (!account) return { statusCode: 401, message: 'Endpoint Premium butuh apikey. Bikin dulu di halaman Home ya.' };
   const premiumState = await premiumService.readUserPremium(account.id);
-  return premiumState.isPremium ? null : { statusCode: 403, message: 'Endpoint ini khusus Premium. Ambil paketnya di /premium.' };
+  return premiumState.isPremium ? null : { statusCode: 403, message: 'Endpoint ini khusus Premium. Ambil paketnya di /price.' };
 }
 
 function makeEndpointHandler(endpoint) {

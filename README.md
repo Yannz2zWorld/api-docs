@@ -7,7 +7,7 @@ Web API buat bot & project. Express di Vercel, database Neon, tampilan grid + br
 | `/` | login (email + sandi / Google) |
 | `/home` | profil, pengumuman, IP / lokasi / baterai / koneksi, API key |
 | `/docs` | daftar endpoint, bisa langsung dicoba |
-| `/premium` | beli Premium: QRIS otomatis, QRIS manual, GoPay, DANA |
+| `/price` | daftar paket & beli Premium (`/premium` dialihin ke sini): QRIS otomatis, QRIS manual, GoPay, DANA |
 | `/panel` | Dev Panel, cuma buat `OWNER_EMAIL` |
 
 ## Struktur

@@ -3,7 +3,7 @@
 // QRIS otomatis dicek sendiri; QRIS manual, GoPay, dan DANA pakai upload bukti bayar.
 (async function () {
   const account = await YannApi.setupTopbar();
-  if (!account) return location.assign('/?next=/premium');
+  if (!account) return location.assign('/?next=/price');
   YannApi.startPresence();
 
   const findPart = (partName) => document.querySelector(`[data-part="${partName}"]`);
