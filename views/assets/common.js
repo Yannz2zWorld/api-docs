@@ -476,7 +476,7 @@ window.YannApi = (function () {
     location.href = '/';
   }
 
-  // Halaman verifikasi keamanan (pas buka web): Cloudflare Turnstile dicek server,
+  // Halaman verifikasi keamanan (tiap 30 menit): Cloudflare Turnstile dicek server,
   // lolos -> server ngasih tiket -> halaman aslinya dimuat ulang.
   const verifySiteKey = document.documentElement.dataset.verify;
   if (verifySiteKey) {

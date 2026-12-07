@@ -216,11 +216,10 @@ const assetVersion = (() => {
   }
   return hash.digest('hex').slice(0, 10);
 })();
-// ---------- Verifikasi keamanan pas buka web (Cloudflare Turnstile) ----------
-// Halaman web ditahan sampai lolos Turnstile, cukup sekali pas buka web (refresh nggak diverifikasi ulang).
-// Abis lolos, server ngasih tiket yang ditandatangani pakai AUTH_SECRET biar nggak bisa dipalsuin.
-// Cookie tiketnya tanpa Max-Age (ilang pas browser ditutup), isinya sendiri hangus paling lama 12 jam.
-const VERIFY_PASS_SECONDS = 12 * 60 * 60;
+// ---------- Verifikasi keamanan tiap 30 menit (Cloudflare Turnstile) ----------
+// Halaman web ditahan sampai lolos Turnstile. Abis lolos, nggak diverifikasi ulang selama 30 menit
+// (refresh & pindah halaman aman). Tiketnya ditandatangani pakai AUTH_SECRET biar nggak bisa dipalsuin.
+const VERIFY_PASS_SECONDS = 30 * 60;
 function signVerifyPass(expiresAt) {
   return crypto.createHmac('sha256', 'page-verify:' + (process.env.AUTH_SECRET || '')).update(String(expiresAt)).digest('base64url');
 }
@@ -261,7 +260,7 @@ app.post('/auth/verify', async (request, response) => {
   const verifyResult = await turnstileService.verify(request.body && request.body.turnstileToken, (request.ip || '').replace(/^::ffff:/, '') || undefined);
   if (!verifyResult.ok) return response.status(verifyResult.status).json({ success: false, error: verifyResult.error, message: verifyResult.message });
   const expiresAt = Date.now() + VERIFY_PASS_SECONDS * 1000;
-  response.append('Set-Cookie', `yannz_verified=${expiresAt}.${signVerifyPass(expiresAt)}; Path=/; SameSite=Lax; Secure; HttpOnly`);
+  response.append('Set-Cookie', `yannz_verified=${expiresAt}.${signVerifyPass(expiresAt)}; Max-Age=${VERIFY_PASS_SECONDS}; Path=/; SameSite=Lax; Secure; HttpOnly`);
   response.json({ success: true });
 });
 
