@@ -90,4 +90,4 @@ Path kyzz yang bentrok sama endpoint lama dikasih akhiran `-v2`.
 Path clone tetap jalan kalau dipanggil langsung. Diatur di `services/endpointService.js`.
  Parameter yang aslinya upload file diisi link file.
 
-Di Docs tiap endpoint ada contoh kode (cURL, Python, Node.js, PHP, JavaScript), dan hasil Coba yang berisi gambar / video / audio / file langsung ditampilin.
+Di Docs tiap endpoint ada contoh cURL, dan hasil Coba yang berisi gambar / video / audio / file langsung ditampilin.

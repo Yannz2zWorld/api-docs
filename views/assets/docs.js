@@ -56,16 +56,12 @@
           <div class="row"><button class="button small" type="submit">Coba</button><button class="button small secondary" type="button" data-action="copy-link">Salin URL</button></div>
         </form>
         <div class="code example-url" data-part="example-url">${YannApi.escapeText(makeExampleUrl(endpoint, null))}</div>
-        <div class="chips code-tabs" data-part="code-tabs" data-language="curl">${CODE_LANGUAGES.map(([languageKey, languageName]) =>
-          `<button type="button" class="${languageKey === 'curl' ? 'active' : ''}" data-language="${languageKey}">${languageName}</button>`).join('')}</div>
-        <pre class="code code-sample" data-part="code-sample">${YannApi.escapeText(makeCodeSample(endpoint, null, 'curl'))}</pre>
+        <pre class="code code-sample" data-part="code-sample">${YannApi.escapeText(makeCodeSample(endpoint, null))}</pre>
         <button class="button small secondary" type="button" data-action="copy-code">Salin kode</button>`}
         <pre class="code" data-part="result" hidden></pre>
         <div class="media-preview" data-part="media" hidden></div>
       </details>`;
   }
-
-  const CODE_LANGUAGES = [['curl', 'cURL'], ['python', 'Python'], ['node', 'Node.js'], ['php', 'PHP'], ['javascript', 'JavaScript']];
 
   // isi body POST: dari form kalau ada, kalau nggak dari contoh parameter
   function readPostBody(endpoint, formElement) {
@@ -78,30 +74,11 @@
     return postBody;
   }
 
-  function makeCodeSample(endpoint, formElement, language) {
+  // contoh cURL, ikut berubah waktu parameter diketik
+  function makeCodeSample(endpoint, formElement) {
     const sampleUrl = new URL(makeExampleUrl(endpoint, formElement)).toString();
     const isPost = endpoint.method === 'POST';
     const bodyText = JSON.stringify(readPostBody(endpoint, formElement), null, 2);
-    if (language === 'python') {
-      return isPost
-        ? `import requests\n\nresponse = requests.post("${sampleUrl}", json=${bodyText})\nprint(response.json())`
-        : `import requests\n\nresponse = requests.get("${sampleUrl}")\nprint(response.json())`;
-    }
-    if (language === 'node') {
-      return isPost
-        ? `const response = await fetch("${sampleUrl}", {\n  method: "POST",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify(${bodyText.replace(/\n/g, '\n  ')})\n});\nconsole.log(await response.json());`
-        : `const response = await fetch("${sampleUrl}");\nconsole.log(await response.json());`;
-    }
-    if (language === 'php') {
-      return isPost
-        ? `<?php\n$curl = curl_init("${sampleUrl}");\ncurl_setopt_array($curl, [\n  CURLOPT_RETURNTRANSFER => true,\n  CURLOPT_POST => true,\n  CURLOPT_HTTPHEADER => ["Content-Type: application/json"],\n  CURLOPT_POSTFIELDS => '${bodyText.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'\n]);\n$response = curl_exec($curl);\ncurl_close($curl);\nprint_r(json_decode($response, true));`
-        : `<?php\n$response = file_get_contents("${sampleUrl}");\nprint_r(json_decode($response, true));`;
-    }
-    if (language === 'javascript') {
-      return isPost
-        ? `fetch("${sampleUrl}", {\n  method: "POST",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify(${bodyText.replace(/\n/g, '\n  ')})\n})\n  .then((response) => response.json())\n  .then((data) => console.log(data));`
-        : `fetch("${sampleUrl}")\n  .then((response) => response.json())\n  .then((data) => console.log(data));`;
-    }
     return isPost
       ? `curl -X POST "${sampleUrl}" \\\n  -H "Content-Type: application/json" \\\n  -d '${bodyText.replace(/'/g, "'\\''")}'`
       : `curl -X GET "${sampleUrl}"`;
@@ -236,16 +213,6 @@
   });
 
   endpointList.addEventListener('click', async (clickEvent) => {
-    const languageButton = clickEvent.target.closest('[data-part="code-tabs"] [data-language]');
-    if (languageButton) {
-      const cardElement = languageButton.closest('[data-index]');
-      const codeTabs = cardElement.querySelector('[data-part="code-tabs"]');
-      codeTabs.dataset.language = languageButton.dataset.language;
-      for (const tabButton of codeTabs.querySelectorAll('button')) tabButton.classList.toggle('active', tabButton === languageButton);
-      cardElement.querySelector('[data-part="code-sample"]').textContent =
-        makeCodeSample(allEndpoints[Number(cardElement.dataset.index)], cardElement.querySelector('form'), languageButton.dataset.language);
-      return;
-    }
     const copyCodeButton = clickEvent.target.closest('[data-action="copy-code"]');
     if (copyCodeButton) {
       try {
@@ -284,8 +251,7 @@
     const endpoint = allEndpoints[Number(cardElement.dataset.index)];
     const formElement = cardElement.querySelector('form');
     exampleElement.textContent = makeExampleUrl(endpoint, formElement);
-    cardElement.querySelector('[data-part="code-sample"]').textContent =
-      makeCodeSample(endpoint, formElement, cardElement.querySelector('[data-part="code-tabs"]').dataset.language);
+    cardElement.querySelector('[data-part="code-sample"]').textContent = makeCodeSample(endpoint, formElement);
   });
 
   const account = await YannApi.setupTopbar();
