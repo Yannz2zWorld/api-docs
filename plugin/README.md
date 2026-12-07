@@ -1,6 +1,7 @@
 # Endpoint
 
-1 file `.js` di sini = 1 endpoint. Abis deploy langsung muncul di Docs & Dev Panel.
+1 file `.js` di sini = 1 endpoint, atau **array** buat banyak sekaligus (contoh: `nexray.js`).
+Abis deploy langsung muncul di Docs & Dev Panel.
 
 ```js
 // plugin/contoh.js
@@ -36,3 +37,9 @@ Downloader: ambil file-nya, terus `await cdn.uploadFromLink(linkFile, 'video.mp4
 Dari Dev Panel → Endpoint bisa edit nama / deskripsi / kategori / plan, sembunyiin (hilang dari Docs tapi tetap jalan),
 atau hapus (mati, bisa dipulihin). Disimpan di tabel `endpoint_settings`, file di sini nggak berubah.
 Mau hapus permanen: hapus file-nya terus push.
+
+## Proxy ke API luar
+
+Contoh: `nexray.js` export array 372 endpoint yang proxy ke api.nexray.eu.cc.
+Tiap endpoint punya `source: 'nexray'` yang tampil di Dev Panel (tapi nggak di Docs).
+Media hasil dari luar di-upload ulang ke CDN sendiri supaya link asalnya nggak bocor.

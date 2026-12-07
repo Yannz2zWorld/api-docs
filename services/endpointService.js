@@ -40,7 +40,7 @@ function readRequiredTier(endpoint, settingRow) {
 function readEndpointProblem(endpoint) {
   if (!endpoint || typeof endpoint !== 'object') return 'isi file bukan object';
   if (typeof endpoint.name !== 'string' || !endpoint.name.trim()) return 'name kosong';
-  if (typeof endpoint.path !== 'string' || !/^\/api\/[a-z0-9/_-]+$/i.test(endpoint.path)) return 'path harus diawali /api/';
+  if (typeof endpoint.path !== 'string' || !/^\/api\/[a-z0-9/._-]+$/i.test(endpoint.path)) return 'path harus diawali /api/';
   if (!['GET', 'POST'].includes(String(endpoint.method || 'GET').toUpperCase())) return 'method harus GET atau POST';
   if (typeof endpoint.run !== 'function') return 'run bukan function';
   if (![undefined, true, false, ...premiumService.PACKAGE_TIERS].includes(endpoint.premium)) {
@@ -131,29 +131,35 @@ function makeEndpointHandler(endpoint) {
   };
 }
 
+function registerEndpoint(app, endpoint, fileName, usedPaths) {
+  const problem = readEndpointProblem(endpoint);
+  if (problem) { console.error(`plugin/${fileName} dilewati: ${problem}`); return; }
+  if (usedPaths.has(endpoint.path)) { console.error(`plugin/${fileName} dilewati: path ${endpoint.path} sudah dipakai`); return; }
+  endpoint.method = String(endpoint.method || 'GET').toUpperCase();
+  endpoint.parameters = Array.isArray(endpoint.parameters) ? endpoint.parameters : [];
+  // premium: true = PREMIUM ke atas, atau langsung nama rank minimalnya
+  endpoint.requiredTier = endpoint.premium === true ? 'PREMIUM' : (endpoint.premium || null);
+  usedPaths.add(endpoint.path);
+  loadedEndpoints.push(endpoint);
+  if (endpoint.method === 'POST') app.post(endpoint.path, makeEndpointHandler(endpoint));
+  else app.get(endpoint.path, makeEndpointHandler(endpoint));
+}
+
 function loadEndpoints(app) {
   if (!fs.existsSync(PLUGIN_FOLDER)) return loadedEndpoints;
   const usedPaths = new Set();
   for (const fileName of fs.readdirSync(PLUGIN_FOLDER).sort()) {
     if (!fileName.endsWith('.js')) continue;
-    let endpoint;
+    let exported;
     try {
-      endpoint = require(path.join(PLUGIN_FOLDER, fileName));
+      exported = require(path.join(PLUGIN_FOLDER, fileName));
     } catch (error) {
       console.error(`plugin/${fileName} gagal dimuat:`, error.message);
       continue;
     }
-    const problem = readEndpointProblem(endpoint);
-    if (problem) { console.error(`plugin/${fileName} dilewati: ${problem}`); continue; }
-    if (usedPaths.has(endpoint.path)) { console.error(`plugin/${fileName} dilewati: path ${endpoint.path} sudah dipakai`); continue; }
-    endpoint.method = String(endpoint.method || 'GET').toUpperCase();
-    endpoint.parameters = Array.isArray(endpoint.parameters) ? endpoint.parameters : [];
-    // premium: true = PREMIUM ke atas, atau langsung nama rank minimalnya
-    endpoint.requiredTier = endpoint.premium === true ? 'PREMIUM' : (endpoint.premium || null);
-    usedPaths.add(endpoint.path);
-    loadedEndpoints.push(endpoint);
-    if (endpoint.method === 'POST') app.post(endpoint.path, makeEndpointHandler(endpoint));
-    else app.get(endpoint.path, makeEndpointHandler(endpoint));
+    // 1 file bisa export 1 endpoint (object) atau banyak (array)
+    const endpoints = Array.isArray(exported) ? exported : [exported];
+    for (const endpoint of endpoints) registerEndpoint(app, endpoint, fileName, usedPaths);
   }
   return loadedEndpoints;
 }
@@ -182,7 +188,8 @@ async function listEndpointsForPanel() {
       customDescription: (settingRow && settingRow.custom_description) || '',
       customRequiredTier: (settingRow && settingRow.required_tier) || '',
       hidden: Boolean(settingRow && settingRow.hidden),
-      deleted: Boolean(settingRow && settingRow.deleted)
+      deleted: Boolean(settingRow && settingRow.deleted),
+      source: endpoint.source || 'local'
     };
   });
 }

@@ -17,7 +17,7 @@ index.js       server utama
 routes/        auth (email), googleAuth, account, panel, premium
 services/      user, sandi, kode email, maintenance, endpoint, CDN, gateway QRIS, premium, API key
 lib/           db, session, visitor, imageData
-plugin/        endpoint, 1 file = 1 endpoint (lihat plugin/README.md)
+plugin/        endpoint, 1 file = 1 endpoint atau array (lihat plugin/README.md)
 views/         halaman + assets
 migrations/    SQL buat Neon
 ```
@@ -70,3 +70,14 @@ Butuh env `CDN_BOT_API_KEY` (= `BOT_API_KEY` di `/opt/cdn-gweh/.env`).
 ---
 
 Versi lama ada di branch `versi-lama`.
+
+## Sumber Endpoint
+
+Endpoint bisa dari file plugin lokal atau proxy ke API luar:
+
+| Sumber | File | Jumlah | Apikey |
+|--------|------|--------|--------|
+| nexray | plugin/nexray.js | 372 | tidak |
+
+Di Docs, endpoint dari luar tampil biasa (asal nggak kelihatan). Di Dev Panel, ada badge sumber dan filter per sumber.
+Media hasil dari luar di-upload ulang ke CDN sendiri biar link-nya nggak bocor.

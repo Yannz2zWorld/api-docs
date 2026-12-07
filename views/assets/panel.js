@@ -700,13 +700,16 @@
 
   function isEndpointShown(endpoint) {
     const searchText = findPart('endpoint-search').value.trim().toLowerCase();
-    const searchTarget = [endpoint.name, endpoint.fileName, endpoint.path, endpoint.category].join(' ').toLowerCase();
+    const searchTarget = [endpoint.name, endpoint.fileName, endpoint.path, endpoint.category, endpoint.source].join(' ').toLowerCase();
     if (searchText && !searchTarget.includes(searchText)) return false;
     if (endpointFilter === 'deleted') return endpoint.deleted;
     if (endpoint.deleted) return endpointFilter === 'all';
     if (endpointFilter === 'hidden') return endpoint.hidden;
     if (endpointFilter === 'free') return !endpoint.requiredTier;
     if (endpointFilter === 'premium') return Boolean(endpoint.requiredTier);
+    if (endpointFilter === 'nexray') return endpoint.source === 'nexray';
+    if (endpointFilter === 'theresav') return endpoint.source === 'theresav';
+    if (endpointFilter === 'local') return endpoint.source === 'local';
     return true;
   }
 
@@ -733,7 +736,9 @@
 
   function makeEndpointCard(endpoint) {
     const hasCustom = endpoint.customName || endpoint.customCategory || endpoint.customDescription || endpoint.customRequiredTier || endpoint.hidden || endpoint.deleted;
+    const sourceBadge = endpoint.source && endpoint.source !== 'local' ? `<span class="badge accent-blue">${YannApi.escapeText(endpoint.source)}</span>` : '';
     const stateBadges = [
+      sourceBadge,
       endpoint.deleted ? '<span class="badge danger">Dihapus</span>' : '',
       endpoint.hidden ? '<span class="badge">Disembunyiin</span>' : '',
       hasCustom && !endpoint.deleted && !endpoint.hidden ? '<span class="badge">Diedit</span>' : ''

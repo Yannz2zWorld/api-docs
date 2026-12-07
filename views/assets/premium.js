@@ -45,17 +45,50 @@
     return item.permanent ? 'Permanen' : `${item.durationDays} hari`;
   }
 
-  // benefit tiap paket, dari rank-nya
-  function benefitLines(premiumPackage) {
-    const tierPosition = TIER_ORDER.indexOf(premiumPackage.tier);
-    const benefitTexts = ['Semua endpoint Premium kebuka'];
-    if (tierPosition > 0) benefitTexts.push(`Endpoint khusus ${TIER_ORDER.slice(1, tierPosition + 1).join(', ')}`);
-    benefitTexts.push(premiumPackage.dailyRequestLimit === null
-      ? 'Request tanpa batas'
-      : `${premiumPackage.dailyRequestLimit.toLocaleString('id-ID')} request / hari`);
-    benefitTexts.push(premiumPackage.permanent ? 'Aktif selamanya' : `Aktif ${premiumPackage.durationDays} hari`);
-    benefitTexts.push(`Badge ${premiumPackage.tier} di profil`);
-    return benefitTexts;
+  // benefit tiap rank — ditampilkan sebagai ✓ atau ✗
+  const TIER_FEATURES = {
+    PREMIUM: [
+      { text: 'Semua endpoint Premium', ok: true },
+      { text: '1.000 request / hari', ok: true },
+      { text: 'Endpoint khusus SULTAN', ok: false },
+      { text: 'Endpoint khusus SEPUH', ok: false },
+      { text: 'Endpoint khusus FREEDOM', ok: false },
+      { text: 'Request tanpa batas', ok: false },
+      { text: 'Badge PREMIUM di profil', ok: true }
+    ],
+    SULTAN: [
+      { text: 'Semua endpoint Premium', ok: true },
+      { text: '3.000 request / hari', ok: true },
+      { text: 'Endpoint khusus SULTAN', ok: true },
+      { text: 'Endpoint khusus SEPUH', ok: false },
+      { text: 'Endpoint khusus FREEDOM', ok: false },
+      { text: 'Request tanpa batas', ok: false },
+      { text: 'Badge SULTAN di profil', ok: true }
+    ],
+    SEPUH: [
+      { text: 'Semua endpoint Premium', ok: true },
+      { text: '7.500 request / hari', ok: true },
+      { text: 'Endpoint khusus SULTAN', ok: true },
+      { text: 'Endpoint khusus SEPUH', ok: true },
+      { text: 'Endpoint khusus FREEDOM', ok: false },
+      { text: 'Request tanpa batas', ok: false },
+      { text: 'Badge SEPUH di profil', ok: true }
+    ],
+    FREEDOM: [
+      { text: 'Semua endpoint Premium', ok: true },
+      { text: 'Request tanpa batas', ok: true },
+      { text: 'Endpoint khusus SULTAN', ok: true },
+      { text: 'Endpoint khusus SEPUH', ok: true },
+      { text: 'Endpoint khusus FREEDOM', ok: true },
+      { text: 'Prioritas server', ok: true },
+      { text: 'Badge FREEDOM di profil', ok: true }
+    ]
+  };
+
+  function featureListHtml(tierName) {
+    return (TIER_FEATURES[tierName] || []).map((feature) =>
+      `<li class="${feature.ok ? 'ok' : 'no'}"><span class="feat-icon">${feature.ok ? '✓' : '✗'}</span>${YannApi.escapeText(feature.text)}</li>`
+    ).join('');
   }
 
   function stopTimers() {
@@ -85,17 +118,31 @@
     packageContainer.innerHTML = tierGroups.length
       ? tierGroups.map((tierGroup) => {
           const chosenOption = tierGroup.options.find((option) => option.id === chosenOptionByTier[tierGroup.tier]) || tierGroup.options[0];
+          const daysOption = tierGroup.options.find((option) => option.durationDays && !option.permanent);
+          const permOption = tierGroup.options.find((option) => option.permanent);
+          const tierDescriptions = { PREMIUM: 'Cocok buat yang baru mulai.', SULTAN: 'Lebih banyak akses & kuota.', SEPUH: 'Hampir semua fitur terbuka.', FREEDOM: 'Tanpa batas, semua kebuka.' };
           return `
-          <div class="tile package-card${chosenOption.id === chosenPackageId ? ' chosen' : ''}">
-            <span class="badge good">${YannApi.escapeText(tierGroup.tier)}</span>
-            <div class="list-title">${tierTitle(tierGroup.tier)}</div>
-            <div class="chips package-options">
-              ${tierGroup.options.map((option) => `
-                <button type="button" class="${option.id === chosenOption.id ? 'active' : ''}" data-tier="${tierGroup.tier}" data-package-option="${option.id}">${durationText(option)}</button>`).join('')}
+          <div class="tile package-card${chosenOption.id === chosenPackageId ? ' chosen' : ''}" data-tier="${tierGroup.tier}">
+            <div class="pkg-head">
+              <span class="pkg-rank">${YannApi.escapeText(tierGroup.tier)}</span>
+              <span class="pkg-desc">${tierDescriptions[tierGroup.tier] || ''}</span>
             </div>
-            <div class="package-price">${formatRupiah(chosenOption.price)}</div>
-            <ul class="benefit-list">${benefitLines(chosenOption).map((benefitText) => `<li>${YannApi.escapeText(benefitText)}</li>`).join('')}</ul>
-            <button type="button" class="button small" data-package-id="${chosenOption.id}">Pilih</button>
+            <div class="pkg-price-row">
+              <span class="pkg-price">${formatRupiah(chosenOption.price)}</span>
+              <span class="pkg-period">/ ${chosenOption.permanent ? 'permanen' : chosenOption.durationDays + ' hari'}</span>
+            </div>
+            <div class="pkg-duration-box">
+              <span class="pkg-duration-label">MASA AKTIF</span>
+              <div class="chips package-options">
+                ${tierGroup.options.map((option) => `
+                  <button type="button" class="${option.id === chosenOption.id ? 'active' : ''}" data-tier="${tierGroup.tier}" data-package-option="${option.id}">${durationText(option)}</button>`).join('')}
+              </div>
+            </div>
+            <div class="pkg-features">
+              <span class="pkg-features-label">FITUR</span>
+              <ul class="feature-list">${featureListHtml(tierGroup.tier)}</ul>
+            </div>
+            <button type="button" class="button pkg-buy" data-package-id="${chosenOption.id}">Upgrade ke ${tierGroup.tier}</button>
           </div>`;
         }).join('')
       : '<div class="empty">Paketnya belum ada.</div>';
