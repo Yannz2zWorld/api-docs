@@ -121,7 +121,7 @@
     if (/image|img|thumb|avatar|cover|photo|icon|banner|poster|picture/i.test(fieldName)) return 'image';
     if (/video|mp4|^(hd|sd|nowm|wm|hdplay|wmplay)$/i.test(fieldName)) return 'video';
     if (/audio|music|mp3|sound|play/i.test(fieldName)) return 'audio';
-    if (/download|file|dl/i.test(fieldName)) return 'file';
+    if (/download|file|dl|direct/i.test(fieldName)) return 'file';
     return '';
   }
 
