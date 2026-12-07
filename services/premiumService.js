@@ -13,6 +13,8 @@ const MANUAL_ORDER_HOURS = 24;
 const PAYMENT_METHODS = ['qris_auto', 'qris_manual', 'gopay', 'dana'];
 // rank yang bisa dibeli, urut dari paling rendah
 const PACKAGE_TIERS = ['PREMIUM', 'SULTAN', 'SEPUH', 'FREEDOM'];
+// batas request endpoint Premium per hari (reset 00.00 WIB). null = tanpa batas
+const DAILY_REQUEST_LIMITS = { PREMIUM: 1000, SULTAN: 3000, SEPUH: 7500, FREEDOM: null };
 const ORDER_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 class PremiumError extends Error {
@@ -32,7 +34,8 @@ function makeOrderCode() {
 function describePackage(packageRow) {
   return {
     id: packageRow.id, name: packageRow.name, tier: packageRow.tier, price: packageRow.price,
-    durationDays: packageRow.duration_days, active: packageRow.active
+    durationDays: packageRow.duration_days, permanent: packageRow.duration_days === null, active: packageRow.active,
+    dailyRequestLimit: DAILY_REQUEST_LIMITS[packageRow.tier]
   };
 }
 
@@ -42,6 +45,7 @@ function describeOrder(orderRow) {
     packageName: orderRow.package_name,
     tier: orderRow.tier,
     durationDays: orderRow.duration_days,
+    permanent: orderRow.duration_days === null,
     method: orderRow.method,
     amount: orderRow.amount,
     fee: orderRow.fee,
@@ -56,18 +60,54 @@ function describeOrder(orderRow) {
 }
 
 // ---------- Status Premium ----------
-// premium = tier selain FREE/OWNER yang belum habis, atau owner
+// Rank yang kepake: rank 30 hari yang masih aktif, atau rank permanen, ambil yang lebih tinggi.
+// Rank berbayar tanpa tanggal habis (dikasih manual) juga dihitung aktif.
+const FREE_STATE = { isPremium: false, tier: 'FREE', expiresAt: null, permanentTier: null, dailyRequestLimit: 0, isOwner: false };
+
+function readTierPosition(tierName) {
+  return PACKAGE_TIERS.indexOf(tierName);
+}
+
 function readPremiumState(userRow) {
-  if (userService.isOwnerEmail(userRow.email)) return { isPremium: true, expiresAt: null, isOwner: true };
-  const hasPaidTier = userRow.tier && !['FREE', 'OWNER'].includes(userRow.tier);
-  const notExpired = !userRow.tier_expires_at || new Date(userRow.tier_expires_at) > new Date();
-  const isPremium = Boolean(hasPaidTier && notExpired);
-  return { isPremium, tier: isPremium ? userRow.tier : 'FREE', expiresAt: isPremium ? userRow.tier_expires_at : null, isOwner: false };
+  if (userService.isOwnerEmail(userRow.email)) {
+    return { isPremium: true, tier: 'OWNER', expiresAt: null, permanentTier: null, dailyRequestLimit: null, isOwner: true };
+  }
+  const timedTierActive = PACKAGE_TIERS.includes(userRow.tier)
+    && (!userRow.tier_expires_at || new Date(userRow.tier_expires_at) > new Date());
+  const permanentTier = PACKAGE_TIERS.includes(userRow.permanent_tier) ? userRow.permanent_tier : null;
+  let activeTier = permanentTier;
+  let expiresAt = null;
+  if (timedTierActive && readTierPosition(userRow.tier) > readTierPosition(permanentTier)) {
+    activeTier = userRow.tier;
+    expiresAt = userRow.tier_expires_at || null;
+  }
+  if (!activeTier) return { ...FREE_STATE };
+  return { isPremium: true, tier: activeTier, expiresAt, permanentTier, dailyRequestLimit: DAILY_REQUEST_LIMITS[activeTier], isOwner: false };
 }
 
 async function readUserPremium(userId) {
-  const [userRow] = await query('SELECT email, tier, tier_expires_at FROM users WHERE id = $1', [userId]);
-  return userRow ? readPremiumState(userRow) : { isPremium: false, expiresAt: null, isOwner: false };
+  const [userRow] = await query('SELECT email, tier, tier_expires_at, permanent_tier FROM users WHERE id = $1', [userId]);
+  return userRow ? readPremiumState(userRow) : { ...FREE_STATE };
+}
+
+// boleh buka endpoint yang minimal rank-nya requiredTier?
+function hasTierAccess(premiumState, requiredTier) {
+  if (premiumState.isOwner) return true;
+  return premiumState.isPremium && readTierPosition(premiumState.tier) >= readTierPosition(requiredTier);
+}
+
+// tambah 1 hitungan request hari ini. Balikin false kalau batas harian udah habis.
+async function useDailyRequest(userId, dailyRequestLimit) {
+  const usageRows = await query(
+    `UPDATE users SET
+            daily_usage = CASE WHEN last_usage_reset < timezone('Asia/Jakarta', NOW())::date THEN 1 ELSE daily_usage + 1 END,
+            last_usage_reset = timezone('Asia/Jakarta', NOW())::date
+      WHERE id = $1
+        AND ($2::int IS NULL OR last_usage_reset < timezone('Asia/Jakarta', NOW())::date OR daily_usage < $2::int)
+      RETURNING daily_usage`,
+    [userId, dailyRequestLimit]
+  );
+  return usageRows.length > 0;
 }
 
 // ---------- Cara bayar ----------
@@ -157,9 +197,18 @@ function readPackageProblem(packageInput) {
   const durationDays = Number(packageInput.durationDays);
   if (packageName.length < 2 || packageName.length > 40) return 'Nama paket 2–40 huruf.';
   if (!PACKAGE_TIERS.includes(packageInput.tier)) return 'Pilih rank-nya: PREMIUM, SULTAN, SEPUH, atau FREEDOM.';
+  if (packageInput.permanent === true) {
+    if (!Number.isInteger(price) || price < 1000 || price > 10000000) return 'Harga minimal Rp1.000, tanpa titik atau koma.';
+    return '';
+  }
   if (!Number.isInteger(price) || price < 1000 || price > 10000000) return 'Harga minimal Rp1.000, tanpa titik atau koma.';
   if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650) return 'Durasi 1 sampai 3650 hari.';
   return '';
+}
+
+// durasi paket dalam hari, null = permanen
+function readPackageDuration(packageInput) {
+  return packageInput.permanent === true ? null : Number(packageInput.durationDays);
 }
 
 async function savePackage(packageInput) {
@@ -169,13 +218,13 @@ async function savePackage(packageInput) {
     const [packageRow] = await query(
       `UPDATE premium_packages SET name = $2, tier = $3, price = $4, duration_days = $5, active = $6, updated_at = NOW()
         WHERE id = $1 RETURNING *`,
-      [packageInput.id, packageName, packageInput.tier, Number(packageInput.price), Number(packageInput.durationDays), packageInput.active !== false]
+      [packageInput.id, packageName, packageInput.tier, Number(packageInput.price), readPackageDuration(packageInput), packageInput.active !== false]
     );
     return packageRow ? describePackage(packageRow) : null;
   }
   const [packageRow] = await query(
     'INSERT INTO premium_packages (name, tier, price, duration_days, active) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-    [packageName, packageInput.tier, Number(packageInput.price), Number(packageInput.durationDays), packageInput.active !== false]
+    [packageName, packageInput.tier, Number(packageInput.price), readPackageDuration(packageInput), packageInput.active !== false]
   );
   return describePackage(packageRow);
 }
@@ -188,6 +237,11 @@ async function createOrder(userId, packageId, method) {
   if (!listAvailableMethods(paymentSettings).includes(method)) throw new PremiumError(400, 'METHOD_OFF', 'Cara bayar ini lagi nggak tersedia.');
   const [packageRow] = await query('SELECT * FROM premium_packages WHERE id = $1 AND active', [packageId]);
   if (!packageRow) throw new PremiumError(404, 'PACKAGE_NOT_FOUND', 'Paketnya nggak ketemu.');
+  // jangan sampai beli rank yang nggak nambah apa-apa
+  const premiumState = await readUserPremium(userId);
+  if (readTierPosition(premiumState.permanentTier) >= readTierPosition(packageRow.tier)) {
+    throw new PremiumError(400, 'ALREADY_PERMANENT', `Kamu udah punya ${premiumState.permanentTier} permanen, pilih rank yang lebih tinggi ya.`);
+  }
   const [openRow] = await query(
     `SELECT count(*)::int AS open_count FROM premium_orders
       WHERE user_id = $1 AND status IN ('pending', 'checking') AND (expired_at IS NULL OR expired_at > NOW())`,
@@ -224,8 +278,9 @@ async function createOrder(userId, packageId, method) {
   return describeOrder(orderRow);
 }
 
-// tandai lunas + kasih rank paketnya + tambah masa aktif. Satu query, aman dipanggil berkali-kali (webhook retry).
-// Kalau rank user yang masih aktif lebih tinggi dari paket yang dibeli, rank-nya nggak turun, cuma masanya nambah.
+// tandai lunas + kasih rank paketnya. Satu query, aman dipanggil berkali-kali (webhook retry).
+// Paket 30 hari: masa aktif nambah. Kalau rank 30 hari yang masih aktif lebih tinggi, rank-nya nggak turun.
+// Paket permanen: masuk ke permanent_tier (nggak turun juga). Rank 30 hari yang lagi jalan dibiarin sampai habis.
 async function markOrderPaid(orderId, netAmount, reviewerId = null) {
   const updatedRows = await query(
     `WITH paid_order AS (
@@ -235,14 +290,22 @@ async function markOrderPaid(orderId, netAmount, reviewerId = null) {
      )
      UPDATE users SET
             tier = CASE
-                     WHEN users.tier = 'OWNER' THEN users.tier
-                     WHEN (users.tier_expires_at IS NULL OR users.tier_expires_at > NOW())
+                     WHEN users.tier = 'OWNER' OR paid_order.duration_days IS NULL THEN users.tier
+                     WHEN users.tier_expires_at > NOW()
                       AND COALESCE(array_position($4::text[], users.tier), 0) > array_position($4::text[], paid_order.tier)
                      THEN users.tier
                      ELSE paid_order.tier
                    END,
-            tier_expires_at = GREATEST(NOW(), COALESCE(CASE WHEN users.tier NOT IN ('FREE', 'OWNER') THEN users.tier_expires_at END, NOW()))
-                              + make_interval(days => paid_order.duration_days),
+            tier_expires_at = CASE
+                     WHEN users.tier = 'OWNER' OR paid_order.duration_days IS NULL THEN users.tier_expires_at
+                     ELSE GREATEST(NOW(), COALESCE(users.tier_expires_at, NOW())) + make_interval(days => paid_order.duration_days)
+                   END,
+            permanent_tier = CASE
+                     WHEN paid_order.duration_days IS NOT NULL THEN users.permanent_tier
+                     WHEN COALESCE(array_position($4::text[], users.permanent_tier), 0) >= array_position($4::text[], paid_order.tier)
+                     THEN users.permanent_tier
+                     ELSE paid_order.tier
+                   END,
             updated_at = NOW()
        FROM paid_order WHERE users.id = paid_order.user_id
      RETURNING users.id`,
@@ -354,7 +417,7 @@ async function readIncomeSummary() {
 }
 
 module.exports = {
-  PremiumError, PAYMENT_METHODS, readPremiumState, readUserPremium,
+  PremiumError, PAYMENT_METHODS, PACKAGE_TIERS, readPremiumState, readUserPremium, hasTierAccess, useDailyRequest,
   readPaymentSettings, listAvailableMethods, readPaymentSettingsProblem, savePaymentSettings,
   saveQrisManualImage, deleteQrisManualImage, readQrisManualImage,
   listPackages, readPackageProblem, savePackage,

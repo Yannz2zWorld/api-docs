@@ -21,14 +21,35 @@
   let checkTimer = null;
   let countdownTimer = null;
 
+  const TIER_ORDER = ['PREMIUM', 'SULTAN', 'SEPUH', 'FREEDOM'];
+
   function formatRupiah(amount) {
     return 'Rp' + Number(amount || 0).toLocaleString('id-ID');
   }
 
   function premiumText(premium) {
     if (premium.isOwner) return 'Kamu developer, semua endpoint Premium udah kebuka.';
-    if (premium.isPremium) return `Rank ${premium.tier} kamu aktif sampai ${YannApi.formatTime(premium.expiresAt)}.`;
-    return 'Kamu belum Premium. Pilih paket di bawah buat buka endpoint Premium.';
+    if (!premium.isPremium) return 'Kamu belum Premium. Pilih paket di bawah buat buka endpoint Premium.';
+    if (!premium.expiresAt) return `Rank ${premium.tier} kamu aktif permanen.`;
+    const afterText = premium.permanentTier ? `, abis itu balik ke ${premium.permanentTier} permanen` : '';
+    return `Rank ${premium.tier} kamu aktif sampai ${YannApi.formatTime(premium.expiresAt)}${afterText}.`;
+  }
+
+  function durationText(item) {
+    return item.permanent ? 'Permanen' : `${item.durationDays} hari`;
+  }
+
+  // benefit tiap paket, dari rank-nya
+  function benefitLines(premiumPackage) {
+    const tierPosition = TIER_ORDER.indexOf(premiumPackage.tier);
+    const benefitTexts = ['Semua endpoint Premium kebuka'];
+    if (tierPosition > 0) benefitTexts.push(`Endpoint khusus ${TIER_ORDER.slice(1, tierPosition + 1).join(', ')}`);
+    benefitTexts.push(premiumPackage.dailyRequestLimit === null
+      ? 'Request tanpa batas'
+      : `${premiumPackage.dailyRequestLimit.toLocaleString('id-ID')} request / hari`);
+    benefitTexts.push(premiumPackage.permanent ? 'Aktif selamanya' : `Aktif ${premiumPackage.durationDays} hari`);
+    benefitTexts.push(`Badge ${premiumPackage.tier} di profil`);
+    return benefitTexts;
   }
 
   function stopTimers() {
@@ -48,7 +69,8 @@
             <span class="badge good">${YannApi.escapeText(premiumPackage.tier)}</span>
             <div class="list-title">${YannApi.escapeText(premiumPackage.name)}</div>
             <div class="package-price">${formatRupiah(premiumPackage.price)}</div>
-            <div class="muted small-text">${premiumPackage.durationDays} hari</div>
+            <div class="muted small-text">${durationText(premiumPackage)}</div>
+            <ul class="benefit-list">${benefitLines(premiumPackage).map((benefitText) => `<li>${YannApi.escapeText(benefitText)}</li>`).join('')}</ul>
             <button type="button" class="button small" data-package-id="${premiumPackage.id}">Pilih</button>
           </div>`).join('')
       : '<div class="empty">Paketnya belum ada.</div>';
@@ -133,7 +155,7 @@
     orderSection.innerHTML = `
       <div class="qris-box">
         <h2 class="section-title">${isAutomatic ? 'Scan QRIS buat bayar' : `Bayar lewat ${METHOD_NAMES[order.method]}`}</h2>
-        <div class="muted small-text">${YannApi.escapeText(order.packageName)} · ${order.durationDays} hari · kode ${YannApi.escapeText(order.orderId)}</div>
+        <div class="muted small-text">${YannApi.escapeText(order.packageName)} · ${durationText(order)} · kode ${YannApi.escapeText(order.orderId)}</div>
         ${order.status === 'rejected' ? `<div class="message error">Buktinya ditolak: ${YannApi.escapeText(order.rejectReason)}. Kirim ulang yang benar ya.</div>` : ''}
         ${paymentTargetHtml(order)}
         <div class="total-amount">${formatRupiah(order.total)}</div>

@@ -220,7 +220,7 @@
       ? premiumPackages.map((premiumPackage) => `
           <div class="tile list-item">
             <span class="list-main"><span class="list-title">${YannApi.escapeText(premiumPackage.name)}</span><br>
-              <span class="muted small-text">${premiumPackage.tier} · ${formatRupiah(premiumPackage.price)} · ${premiumPackage.durationDays} hari</span></span>
+              <span class="muted small-text">${premiumPackage.tier} · ${formatRupiah(premiumPackage.price)} · ${premiumPackage.permanent ? 'Permanen' : premiumPackage.durationDays + ' hari'}</span></span>
             <span class="badge ${premiumPackage.active ? 'good' : ''}">${premiumPackage.active ? 'Aktif' : 'Mati'}</span>
             <button type="button" class="button small secondary" data-edit-package="${premiumPackage.id}">Edit</button>
           </div>`).join('')
@@ -284,8 +284,17 @@
     loadPremium();
   });
 
+  // paket permanen nggak butuh durasi
+  function syncDurationField() {
+    const isPermanent = packageForm.elements.permanent.checked;
+    packageForm.elements.durationDays.disabled = isPermanent;
+    packageForm.elements.durationDays.required = !isPermanent;
+  }
+  packageForm.elements.permanent.addEventListener('change', syncDurationField);
+
   function resetPackageForm() {
     packageForm.reset();
+    syncDurationField();
     packageForm.elements.id.value = '';
     findPart('package-submit').textContent = 'Tambah paket';
     document.querySelector('[data-action="cancel-edit"]').hidden = true;
@@ -300,7 +309,9 @@
     packageForm.elements.name.value = premiumPackage.name;
     packageForm.elements.tier.value = premiumPackage.tier;
     packageForm.elements.price.value = premiumPackage.price;
-    packageForm.elements.durationDays.value = premiumPackage.durationDays;
+    packageForm.elements.permanent.checked = premiumPackage.permanent;
+    packageForm.elements.durationDays.value = premiumPackage.permanent ? '' : premiumPackage.durationDays;
+    syncDurationField();
     packageForm.elements.active.checked = premiumPackage.active;
     findPart('package-submit').textContent = 'Simpan';
     document.querySelector('[data-action="cancel-edit"]').hidden = false;
@@ -318,6 +329,7 @@
         tier: packageForm.elements.tier.value,
         price: Number(packageForm.elements.price.value),
         durationDays: Number(packageForm.elements.durationDays.value),
+        permanent: packageForm.elements.permanent.checked,
         active: packageForm.elements.active.checked
       }
     });

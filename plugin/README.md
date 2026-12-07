@@ -9,7 +9,8 @@ module.exports = {
   category: 'Tools',
   path: '/api/tools/contoh',      // wajib diawali /api/
   method: 'GET',                  // GET / POST
-  premium: false,                 // true = khusus Premium (?apikey=... atau header x-api-key)
+  premium: false,                 // true = PREMIUM ke atas, atau rank minimal: 'SULTAN' / 'SEPUH' / 'FREEDOM'
+                                  // (?apikey=... atau header x-api-key, kepotong jatah request harian)
   description: 'Balikin teks yang dikirim.',
   parameters: [
     { name: 'text', required: true, example: 'halo', description: 'teks bebas' }

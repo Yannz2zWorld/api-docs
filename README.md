@@ -24,7 +24,7 @@ migrations/    SQL buat Neon
 
 ## Deploy
 
-1. Jalanin di Neon SQL Editor, urut: `026_rebuild.sql` → `027_premium.sql` → `028_freedom_apikey.sql` → `029_package_tier.sql`.
+1. Jalanin di Neon SQL Editor, urut: `026_rebuild.sql` → `027_premium.sql` → `028_freedom_apikey.sql` → `029_package_tier.sql` → `030_permanent_benefit.sql`.
 2. Isi env di Vercel, contohnya di `.env.example`.
 3. Push ke `main`, Vercel deploy sendiri.
 4. Domain `apiz2z.web.id`: Vercel → Settings → Domains.
@@ -40,11 +40,22 @@ Cara bayar cuma muncul kalau udah diisi. Nama gateway nggak pernah tampil di web
   Callback URL di dashboard Meldapay: `https://apiz2z.web.id/webhooks/payment`.
   Tanpa webhook pun tetap kedeteksi, halaman Premium ngecek tiap 5 detik.
 - **QRIS manual, GoPay, DANA**: Dev Panel → Premium → Cara bayar. Pembeli upload bukti, kamu Terima / Tolak di "Perlu dicek".
-- **Paket**: Dev Panel → Premium → Paket Premium. Tiap paket pilih rank-nya (PREMIUM / SULTAN / SEPUH / FREEDOM).
+- **Paket**: Dev Panel → Premium → Paket Premium. Tiap paket pilih rank-nya (PREMIUM / SULTAN / SEPUH / FREEDOM),
+  30 hari atau permanen.
 - **Endpoint Premium**: kasih `premium: true` di file plugin. Di Docs otomatis dikunci buat yang belum Premium,
   yang Premium dapet contoh URL lengkap sama `apikey`-nya.
 
-Rank: `FREE`, `PREMIUM`, `SULTAN`, `SEPUH`, `FREEDOM`, `OWNER`. Selain FREE dihitung Premium selama masih aktif.
+Rank & benefit:
+
+| Rank | Endpoint | Request / hari | 30 hari | Permanen |
+|---|---|---|---|---|
+| PREMIUM | `premium: true` | 1.000 | Rp5.000 | Rp10.000 |
+| SULTAN | + `'SULTAN'` | 3.000 | Rp10.000 | Rp20.000 |
+| SEPUH | + `'SEPUH'` | 7.500 | Rp15.000 | Rp30.000 |
+| FREEDOM | semua | tanpa batas | Rp20.000 | Rp40.000 |
+
+Jatah request dihitung buat endpoint Premium, reset 00.00 WIB. Rank permanen disimpan di `users.permanent_tier`;
+rank 30 hari yang lebih tinggi kepake dulu sampai habis, abis itu balik ke rank permanennya.
 
 API key: `zeroapikey-` + 15 huruf/angka. Key lama `yannz_live_...` masih jalan.
 

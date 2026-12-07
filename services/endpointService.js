@@ -18,6 +18,9 @@ function readEndpointProblem(endpoint) {
   if (typeof endpoint.path !== 'string' || !/^\/api\/[a-z0-9/_-]+$/i.test(endpoint.path)) return 'path harus diawali /api/';
   if (!['GET', 'POST'].includes(String(endpoint.method || 'GET').toUpperCase())) return 'method harus GET atau POST';
   if (typeof endpoint.run !== 'function') return 'run bukan function';
+  if (![undefined, true, false, ...premiumService.PACKAGE_TIERS].includes(endpoint.premium)) {
+    return 'premium harus true / false / PREMIUM / SULTAN / SEPUH / FREEDOM';
+  }
   return '';
 }
 
@@ -28,33 +31,49 @@ function describeEndpoint(endpoint) {
     path: endpoint.path,
     method: endpoint.method,
     description: endpoint.description || '',
-    premium: endpoint.premium === true,
+    premium: Boolean(endpoint.requiredTier),
+    requiredTier: endpoint.requiredTier,
     parameters: endpoint.parameters
   };
 }
 
-// Endpoint Premium: user Premium/owner lewat ?apikey= atau header x-api-key,
-// atau dari browser yang lagi login (tombol Coba di Docs).
-async function checkPremiumAccess(request, response) {
+// Endpoint Premium: lewat ?apikey= atau header x-api-key, atau dari browser yang lagi login (tombol Coba di Docs).
+// Cek rank minimal endpoint-nya, terus potong jatah request harian.
+async function checkPremiumAccess(request, response, requiredTier) {
   const givenKey = request.get('x-api-key') || request.query.apikey || '';
+  let userId;
+  let premiumState;
   if (givenKey) {
     const keyOwner = await apiKeyService.findKeyOwner(givenKey);
     if (!keyOwner || keyOwner.userStatus !== 'active') return { statusCode: 401, message: 'API key-nya salah atau udah nggak berlaku.' };
-    const premiumState = premiumService.readPremiumState({ email: keyOwner.email, tier: keyOwner.tier, tier_expires_at: keyOwner.tierExpiresAt });
-    return premiumState.isPremium ? null : { statusCode: 403, message: 'Endpoint ini khusus Premium. Ambil paketnya di /price.' };
+    userId = keyOwner.userId;
+    premiumState = premiumService.readPremiumState({
+      email: keyOwner.email, tier: keyOwner.tier, tier_expires_at: keyOwner.tierExpiresAt, permanent_tier: keyOwner.permanentTier
+    });
+  } else {
+    const account = await loadAccount(request, response).catch(() => null);
+    if (!account) return { statusCode: 401, message: 'Endpoint Premium butuh apikey. Bikin dulu di halaman Home ya.' };
+    userId = account.id;
+    premiumState = await premiumService.readUserPremium(account.id);
   }
-  const account = await loadAccount(request, response).catch(() => null);
-  if (!account) return { statusCode: 401, message: 'Endpoint Premium butuh apikey. Bikin dulu di halaman Home ya.' };
-  const premiumState = await premiumService.readUserPremium(account.id);
-  return premiumState.isPremium ? null : { statusCode: 403, message: 'Endpoint ini khusus Premium. Ambil paketnya di /price.' };
+  if (!premiumService.hasTierAccess(premiumState, requiredTier)) {
+    const tierText = requiredTier === 'PREMIUM' ? 'Premium' : `rank ${requiredTier} ke atas`;
+    return { statusCode: 403, message: `Endpoint ini khusus ${tierText}. Ambil paketnya di /price.` };
+  }
+  if (premiumState.isOwner) return null;
+  const stillHasQuota = await premiumService.useDailyRequest(userId, premiumState.dailyRequestLimit);
+  if (!stillHasQuota) {
+    return { statusCode: 429, message: `Jatah ${premiumState.dailyRequestLimit.toLocaleString('id-ID')} request hari ini udah habis. Reset jam 00.00 WIB, atau naik rank di /price.` };
+  }
+  return null;
 }
 
 function makeEndpointHandler(endpoint) {
   return async function handleEndpoint(request, response) {
-    if (endpoint.premium === true) {
+    if (endpoint.requiredTier) {
       let accessProblem;
       try {
-        accessProblem = await checkPremiumAccess(request, response);
+        accessProblem = await checkPremiumAccess(request, response, endpoint.requiredTier);
       } catch {
         accessProblem = { statusCode: 503, message: 'Cek akses gagal. Coba lagi sebentar ya.' };
       }
@@ -97,6 +116,8 @@ function loadEndpoints(app) {
     if (usedPaths.has(endpoint.path)) { console.error(`plugin/${fileName} dilewati: path ${endpoint.path} sudah dipakai`); continue; }
     endpoint.method = String(endpoint.method || 'GET').toUpperCase();
     endpoint.parameters = Array.isArray(endpoint.parameters) ? endpoint.parameters : [];
+    // premium: true = PREMIUM ke atas, atau langsung nama rank minimalnya
+    endpoint.requiredTier = endpoint.premium === true ? 'PREMIUM' : (endpoint.premium || null);
     usedPaths.add(endpoint.path);
     loadedEndpoints.push(endpoint);
     if (endpoint.method === 'POST') app.post(endpoint.path, makeEndpointHandler(endpoint));

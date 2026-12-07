@@ -9,7 +9,7 @@
   let allEndpoints = [];
   let chosenCategory = 'Semua';
   let isLoggedIn = false;
-  let isPremium = false;
+  let userPremium = { isPremium: false, isOwner: false, tier: 'FREE' };
   let userApiKey = '';
 
   function renderCategories() {
@@ -19,14 +19,23 @@
     ).join('');
   }
 
+  const TIER_ORDER = ['PREMIUM', 'SULTAN', 'SEPUH', 'FREEDOM'];
+
+  // kebuka kalau rank user >= rank minimal endpoint
   function isLocked(endpoint) {
-    return endpoint.premium && !isPremium;
+    if (!endpoint.premium || userPremium.isOwner) return false;
+    return !userPremium.isPremium || TIER_ORDER.indexOf(userPremium.tier) < TIER_ORDER.indexOf(endpoint.requiredTier);
   }
 
-  function lockedHtml() {
+  function tierLabel(endpoint) {
+    return endpoint.requiredTier === 'PREMIUM' ? 'Premium' : `${endpoint.requiredTier}+`;
+  }
+
+  function lockedHtml(endpoint) {
+    const tierText = endpoint.requiredTier === 'PREMIUM' ? 'Premium' : `rank ${endpoint.requiredTier} ke atas`;
     return isLoggedIn
-      ? '<div class="locked"><p class="small-text">Endpoint ini khusus Premium.</p><a class="button small" href="/price">Lihat paket</a></div>'
-      : '<div class="locked"><p class="small-text">Endpoint ini khusus Premium. Masuk dulu ya.</p><a class="button small" href="/?next=/docs">Masuk</a></div>';
+      ? `<div class="locked"><p class="small-text">Endpoint ini khusus ${tierText}.</p><a class="button small" href="/price">Lihat paket</a></div>`
+      : `<div class="locked"><p class="small-text">Endpoint ini khusus ${tierText}. Masuk dulu ya.</p><a class="button small" href="/?next=/docs">Masuk</a></div>`;
   }
 
   function makeEndpointCard(endpoint, endpointIndex) {
@@ -39,10 +48,10 @@
         <summary class="list-item">
           <span class="method ${endpoint.method === 'POST' ? 'post' : ''}">${endpoint.method}</span>
           <span class="list-main"><span class="list-title">${YannApi.escapeText(endpoint.name)}</span><br><span class="endpoint-path">${YannApi.escapeText(endpoint.path)}</span></span>
-          <span class="badge ${endpoint.premium ? 'accent' : ''}">${endpoint.premium ? (isLocked(endpoint) ? '🔒 Premium' : 'Premium') : YannApi.escapeText(endpoint.category)}</span>
+          <span class="badge ${endpoint.premium ? 'accent' : ''}">${endpoint.premium ? (isLocked(endpoint) ? '🔒 ' : '') + tierLabel(endpoint) : YannApi.escapeText(endpoint.category)}</span>
         </summary>
         <p class="muted small-text">${YannApi.escapeText(endpoint.description)}</p>
-        ${isLocked(endpoint) ? lockedHtml() : `
+        ${isLocked(endpoint) ? lockedHtml(endpoint) : `
         <form data-form="try">${parameterFields || '<p class="muted small-text">Nggak ada parameter.</p>'}
           <div class="row"><button class="button small" type="submit">Coba</button><button class="button small secondary" type="button" data-action="copy-link">Salin URL</button></div>
         </form>
@@ -135,7 +144,7 @@
     YannApi.startPresence();
     const keyResult = await YannApi.request('/account/api-key');
     if (keyResult.ok) {
-      isPremium = keyResult.data.premium.isPremium;
+      userPremium = keyResult.data.premium;
       userApiKey = keyResult.data.apiKey && keyResult.data.apiKey.plainKey ? keyResult.data.apiKey.plainKey : '';
     }
   }

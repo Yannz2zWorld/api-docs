@@ -31,10 +31,14 @@
     const premiumBadge = document.querySelector('[data-part="premium-badge"]');
     const premiumTextElement = document.querySelector('[data-part="premium-text"]');
     if (!premium) { premiumTextElement.textContent = 'Status Premium belum bisa dicek.'; return; }
-    premiumBadge.innerHTML = premium.isPremium ? '<span class="badge good">Premium</span>' : '<span class="badge">Free</span>';
-    premiumTextElement.textContent = premium.isOwner
-      ? 'Kamu developer, semua endpoint Premium udah kebuka.'
-      : premium.isPremium ? `Aktif sampai ${YannApi.formatTime(premium.expiresAt)}.` : 'Mau buka endpoint Premium? Ambil paketnya di sini.';
+    premiumBadge.innerHTML = premium.isPremium ? `<span class="badge good">${YannApi.escapeText(premium.tier)}</span>` : '<span class="badge">Free</span>';
+    if (premium.isOwner) premiumTextElement.textContent = 'Kamu developer, semua endpoint Premium udah kebuka.';
+    else if (!premium.isPremium) premiumTextElement.textContent = 'Mau buka endpoint Premium? Ambil paketnya di sini.';
+    else {
+      const limitText = premium.dailyRequestLimit === null ? 'request tanpa batas' : `${premium.dailyRequestLimit.toLocaleString('id-ID')} request / hari`;
+      const activeText = premium.expiresAt ? `aktif sampai ${YannApi.formatTime(premium.expiresAt)}` : 'aktif permanen';
+      premiumTextElement.textContent = `Rank ${premium.tier}, ${activeText}, ${limitText}.`;
+    }
   }
 
   // API key: ditampilkan lengkap, tinggal salin.
