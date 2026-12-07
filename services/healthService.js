@@ -6,7 +6,8 @@
 // - Cek pasif: error asli dari user dicatat buat semua endpoint, termasuk kyzz.
 const { query } = require('../lib/db');
 
-const SKIPPED_SOURCES = ['kyzz'];
+// dinonic dilewati biar jatah harian apikey-nya nggak kepakai buat cek
+const SKIPPED_SOURCES = ['kyzz', 'dinonic'];
 const CHECK_TIMEOUT_MS = 15000;
 // sedikit-sedikit + ada jeda, biar sumber (nexray) nggak nolak karena kebanyakan request (429/403)
 const CHECK_CONCURRENCY = 2;

@@ -111,7 +111,8 @@ async function checkPremiumAccess(request, response, requiredTier) {
 
 // ---------- Clone: fitur yang sama dari sumber beda ----------
 // Docs cuma nampilin 1 per fitur. Kalau yang utama error dari sumbernya, request yang sama dicoba ke clone berikutnya.
-const SOURCE_ORDER = ['local', 'nexray', 'theresav', 'kyzz', 'pitucode'];
+// Dinonic sumber utama: kalau fiturnya ada di Dinonic, Dinonic dicoba duluan, sisanya jadi cadangan.
+const SOURCE_ORDER = ['local', 'dinonic', 'nexray', 'theresav', 'kyzz', 'pitucode'];
 const CATEGORY_ALIASES = { download: 'downloader', game: 'games', news: 'berita' };
 // fitur sama, nama beda
 const NAME_ALIASES = { yts: 'youtube', npm: 'npmjs', lirik: 'lyrics', cnbc: 'cnbcindonesia', hdvid: 'hdvideo', duckai: 'duck' };
@@ -156,16 +157,33 @@ function addToCloneGroup(endpoint) {
   if (!cloneGroups.has(cloneKey)) cloneGroups.set(cloneKey, []);
   const cloneGroup = cloneGroups.get(cloneKey);
   cloneGroup.push(endpoint);
-  // yang utama: sumber lokal dulu, terus nexray, theresav, kyzz. Path tanpa -v2 didahulukan.
+  // yang utama: sumber lokal dulu, terus dinonic, nexray, theresav, kyzz. Path tanpa -v2 didahulukan.
   cloneGroup.sort((firstEndpoint, secondEndpoint) =>
     (SOURCE_ORDER.indexOf(firstEndpoint.source || 'local') - SOURCE_ORDER.indexOf(secondEndpoint.source || 'local'))
     || (firstEndpoint.path.length - secondEndpoint.path.length));
 }
 
-// error dari sumber (server mati, kelamaan, ditolak) -> boleh pindah ke clone. Error 400 = input user salah, nggak dipindah.
+// error dari sumber (server mati, kelamaan, ditolak) -> boleh pindah ke clone. Error 400 = input user salah, nggak dipindah,
+// kecuali sumbernya minta dicoba ke sumber lain (tryOtherSource, contoh: dinonic).
 function isSourceProblem(error) {
   const statusCode = Number(error && error.statusCode);
-  return !statusCode || statusCode >= 500 || [401, 403, 404, 408, 429].includes(statusCode);
+  return Boolean(error && error.tryOtherSource) || !statusCode || statusCode >= 500 || [401, 403, 404, 408, 429].includes(statusCode);
+}
+
+// clone boleh dipakai kalau nggak dihapus dari Panel & rank-nya nggak lebih tinggi dari endpoint asal
+function isUsableClone(cloneEndpoint, requiredTier, settingMap) {
+  const cloneSettingRow = settingMap.get(cloneEndpoint.path);
+  if (cloneSettingRow && cloneSettingRow.deleted) return false;
+  const cloneTier = readRequiredTier(cloneEndpoint, cloneSettingRow);
+  return !(cloneTier && (!requiredTier || ENDPOINT_TIERS.indexOf(cloneTier) > ENDPOINT_TIERS.indexOf(requiredTier)));
+}
+
+// endpoint dinonic buat fitur yang sama, dicoba duluan sebelum endpoint yang dipanggil. null = nggak ada.
+async function findDinonicLead(endpoint, requiredTier) {
+  if (endpoint.source === 'dinonic') return null;
+  const settingMap = await readEndpointSettings();
+  return (cloneGroups.get(readCloneKey(endpoint)) || [])
+    .find((cloneEndpoint) => cloneEndpoint.source === 'dinonic' && isUsableClone(cloneEndpoint, requiredTier, settingMap)) || null;
 }
 
 // nama parameter clone bisa beda (q vs query), nilainya dipindahin. null = clone nggak bisa dipakai.
@@ -194,16 +212,13 @@ function mapValuesForClone(givenValues, cloneEndpoint) {
   return missingParameters.length ? null : cloneValues;
 }
 
-// coba clone satu-satu. Clone yang dihapus / rank-nya lebih tinggi dari endpoint asal dilewati.
-async function runClones(endpoint, requiredTier, givenValues, request) {
+// coba clone satu-satu. Clone yang dihapus / rank-nya lebih tinggi dari endpoint asal / udah dicoba duluan dilewati.
+async function runClones(endpoint, requiredTier, givenValues, request, triedEndpoint = null) {
   const settingMap = await readEndpointSettings();
   const extraFallbacks = (EXTRA_FALLBACK_PATHS[endpoint.path] || []).map((fallbackPath) => loadedEndpoints.find((loadedEndpoint) => loadedEndpoint.path === fallbackPath)).filter(Boolean);
   for (const cloneEndpoint of [...(cloneGroups.get(readCloneKey(endpoint)) || []), ...extraFallbacks]) {
-    if (cloneEndpoint === endpoint) continue;
-    const cloneSettingRow = settingMap.get(cloneEndpoint.path);
-    if (cloneSettingRow && cloneSettingRow.deleted) continue;
-    const cloneTier = readRequiredTier(cloneEndpoint, cloneSettingRow);
-    if (cloneTier && (!requiredTier || ENDPOINT_TIERS.indexOf(cloneTier) > ENDPOINT_TIERS.indexOf(requiredTier))) continue;
+    if (cloneEndpoint === endpoint || cloneEndpoint === triedEndpoint) continue;
+    if (!isUsableClone(cloneEndpoint, requiredTier, settingMap)) continue;
     const cloneValues = mapValuesForClone(givenValues, cloneEndpoint);
     if (!cloneValues) continue;
     try {
@@ -239,13 +254,26 @@ function makeEndpointHandler(endpoint) {
     if (missingParameters.length) {
       return response.status(400).json({ status: false, creator: settings.creatorName, message: `Parameter wajib belum diisi: ${missingParameters.join(', ')}` });
     }
+    // Dinonic sumber utama: kalau fitur ini juga ada di Dinonic, coba Dinonic dulu.
+    // Gagal -> lanjut ke endpoint yang dipanggil & cadangan lainnya seperti biasa.
+    const dinonicEndpoint = await findDinonicLead(endpoint, requiredTier);
+    const dinonicValues = dinonicEndpoint && mapValuesForClone(givenValues, dinonicEndpoint);
+    if (dinonicValues) {
+      try {
+        const dinonicResult = await dinonicEndpoint.run({ values: dinonicValues, request, cdn: cdnUploadService });
+        return response.json({ status: true, creator: settings.creatorName, result: dinonicResult });
+      } catch (dinonicError) {
+        console.error(`Dinonic ${dinonicEndpoint.path} gagal, lanjut ke ${endpoint.path}:`, (dinonicError && dinonicError.message) || dinonicError);
+        await healthService.recordUserError(dinonicEndpoint.path, dinonicError);
+      }
+    }
     try {
       const endpointResult = await endpoint.run({ values: givenValues, request, cdn: cdnUploadService });
       response.json({ status: true, creator: settings.creatorName, result: endpointResult });
     } catch (error) {
       console.error(`Endpoint ${endpoint.path} gagal:`, (error && error.code) || (error && error.message) || error);
       if (isSourceProblem(error) && !response.headersSent) {
-        const cloneAnswer = await runClones(endpoint, requiredTier, givenValues, request);
+        const cloneAnswer = await runClones(endpoint, requiredTier, givenValues, request, dinonicValues ? dinonicEndpoint : null);
         if (cloneAnswer.found) return response.json({ status: true, creator: settings.creatorName, result: cloneAnswer.result });
       }
       await healthService.recordUserError(endpoint.path, error);
@@ -327,9 +355,14 @@ async function listEndpoints() {
   const visibleEndpoints = new Set(loadedEndpoints
     .filter((endpoint) => !settingMap.get(endpoint.path)?.hidden && !settingMap.get(endpoint.path)?.deleted
       && !isLockedAtSource(endpoint, kyzzAccess)));
+  // yang tampil di Docs 1 per fitur: path lama (bukan dinonic) didahulukan biar path yang udah dipakai user nggak berubah.
+  // Dinonic tetap dicoba duluan pas request (lihat findDinonicLead).
+  const isShownEndpoint = (endpoint) => {
+    const visibleClones = cloneGroups.get(readCloneKey(endpoint)).filter((cloneEndpoint) => visibleEndpoints.has(cloneEndpoint));
+    return (visibleClones.find((cloneEndpoint) => cloneEndpoint.source !== 'dinonic') || visibleClones[0]) === endpoint;
+  };
   return loadedEndpoints
-    .filter((endpoint) => visibleEndpoints.has(endpoint)
-      && cloneGroups.get(readCloneKey(endpoint)).find((cloneEndpoint) => visibleEndpoints.has(cloneEndpoint)) === endpoint)
+    .filter((endpoint) => visibleEndpoints.has(endpoint) && isShownEndpoint(endpoint))
     .map((endpoint) => describeEndpoint(endpoint, settingMap.get(endpoint.path)))
     .sort(compareByCategoryAndName);
 }
