@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f1ea">
+  <meta name="theme-color" content="#f5f9fc">
   <title>Docs · Yannz API</title>
   <link rel="icon" href="/assets/favicon.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -31,9 +31,11 @@
         <p class="section-note">Total <strong data-part="total-count">–</strong> endpoint di <strong data-part="category-count">–</strong> kategori.
           Pilih endpoint, isi parameternya, terus tekan <strong>Coba</strong>. Contoh cURL ada di tiap endpoint.</p>
         <input class="input" type="search" placeholder="Cari endpoint…" data-part="search" aria-label="Cari endpoint">
-        <div class="chips" data-part="categories"></div>
       </section>
-      <section class="list" data-part="endpoint-list"></section>
+      <div class="docs-layout">
+        <nav class="card category-nav" data-part="categories" aria-label="Kategori"></nav>
+        <section class="list" data-part="endpoint-list"></section>
+      </div>
     </main>
     <footer class="footer">Yannz API</footer>
   </div>

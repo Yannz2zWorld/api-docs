@@ -12,10 +12,12 @@
   let userPremium = { isPremium: false, isOwner: false, tier: 'FREE' };
   let userApiKey = '';
 
+  // daftar kategori di kiri, lengkap sama jumlah endpoint-nya. Urutannya ngikut server (A-Z).
   function renderCategories() {
-    const categoryNames = ['Semua', ...new Set(allEndpoints.map((endpoint) => endpoint.category))];
-    categoryContainer.innerHTML = categoryNames.map((categoryName) =>
-      `<button type="button" class="${categoryName === chosenCategory ? 'active' : ''}" data-category="${YannApi.escapeText(categoryName)}">${YannApi.escapeText(categoryName)}</button>`
+    const categoryCounts = new Map([['Semua', allEndpoints.length]]);
+    for (const endpoint of allEndpoints) categoryCounts.set(endpoint.category, (categoryCounts.get(endpoint.category) || 0) + 1);
+    categoryContainer.innerHTML = [...categoryCounts].map(([categoryName, endpointCount]) =>
+      `<button type="button" class="${categoryName === chosenCategory ? 'active' : ''}" data-category="${YannApi.escapeText(categoryName)}"><span>${YannApi.escapeText(categoryName)}</span><span class="category-total">${endpointCount}</span></button>`
     ).join('');
   }
 
@@ -182,8 +184,16 @@
       endpointList.innerHTML = '<div class="card section empty">Belum ada endpoint.<br><span class="small-text">Endpoint baru akan muncul di sini.</span></div>';
       return;
     }
+    // pas lihat "Semua", tiap kategori dikasih judul biar kelihatan batasnya
+    let previousCategory = '';
     endpointList.innerHTML = shownEndpoints.length
-      ? shownEndpoints.map(({ endpoint, endpointIndex }) => makeEndpointCard(endpoint, endpointIndex)).join('')
+      ? shownEndpoints.map(({ endpoint, endpointIndex }) => {
+          const headingHtml = chosenCategory === 'Semua' && endpoint.category !== previousCategory
+            ? `<h2 class="category-heading">${YannApi.escapeText(endpoint.category)}</h2>`
+            : '';
+          previousCategory = endpoint.category;
+          return headingHtml + makeEndpointCard(endpoint, endpointIndex);
+        }).join('')
       : '<div class="card section empty">Nggak ada yang cocok.</div>';
   }
 
@@ -252,6 +262,8 @@
     chosenCategory = categoryButton.dataset.category;
     renderCategories();
     renderEndpoints();
+    // kalau daftarnya udah kescroll lewat, balik ke atas daftar biar isi kategori langsung kelihatan
+    if (endpointList.getBoundingClientRect().top < 0) endpointList.scrollIntoView({ block: 'start' });
   });
   // isi kartu dibikin sekali, pas pertama dibuka ('toggle' nggak naik ke atas, jadi ditangkep di fase capture)
   endpointList.addEventListener('toggle', (toggleEvent) => {
@@ -280,7 +292,7 @@
   const account = await YannApi.setupTopbar();
   // daftar endpoint cuma kebuka buat yang udah login (biar nggak gampang di-scrape)
   if (!account) {
-    categoryContainer.innerHTML = '';
+    categoryContainer.hidden = true;
     endpointList.innerHTML = '<div class="card section empty">Masuk dulu buat lihat daftar endpoint.<br><span class="small-text">Daftarnya cuma kebuka buat yang udah login.</span><br><a class="button small" href="/?next=/docs">Masuk</a></div>';
     return;
   }
