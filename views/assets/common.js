@@ -14,7 +14,7 @@ window.YannApi = (function () {
     'Bentar ya…': 'One moment…', 'Bentar…': 'One moment…', 'Bentar, lagi dicek…': 'Checking…', 'Beres.': 'Done.',
     'Nggak ketahuan': 'Unknown', 'baru saja': 'just now', 'Nggak didukung': 'Not supported', 'Seluler': 'Cellular',
     'Lokasi': 'Location', 'Baterai': 'Battery', 'Koneksi': 'Connection', 'Pengumuman': 'Announcement',
-    'ketuk di mana aja buat lewati': 'tap anywhere to skip',
+    'menunggu respon…': 'waiting for response…',
     'API simpel buat bot dan project kamu': 'A simple API for your bots and projects',
     'Bentar ya, lagi nyiapin dashboard kamu': 'Hang on, getting your dashboard ready',
     'Nggak bisa nyambung ke server. Cek internet kamu ya.': "Can't reach the server. Please check your internet.",
@@ -470,8 +470,8 @@ window.YannApi = (function () {
     location.href = '/';
   }
 
-  // Animasi masuk 5 detik: grid, logo dicap, judul diketik, tagline, bar loading.
-  // Dipakai buat pembuka web (sekali per sesi) dan abis login. Ketuk di mana aja buat lewati.
+  // Animasi masuk 5 detik: alamat API diketik, respon JSON muncul baris per baris, lalu logo + judul.
+  // Dipakai buat pembuka web (sekali per sesi) dan abis login. Nggak bisa dilewati.
   const ENTRANCE_MILLISECONDS = 5000;
   let entranceScreen = null;
 
@@ -495,28 +495,24 @@ window.YannApi = (function () {
     entranceScreen.className = 'entrance-screen';
     entranceScreen.setAttribute('role', 'status');
     entranceScreen.innerHTML = `
-      <div class="entrance-grid"></div>
-      <div class="entrance-logo"><img src="/assets/favicon.png" alt="" width="80" height="80"></div>
-      <div class="entrance-title">${escapeText(titleText)}</div>
-      <div class="entrance-tagline">${escapeText(taglineText)}</div>
-      <div class="entrance-bar"><span></span></div>
-      <div class="entrance-percent">0%</div>
-      <div class="entrance-skip">ketuk di mana aja buat lewati</div>`;
+      <div class="entrance-window" aria-hidden="true">
+        <div class="entrance-address-row">
+          <span class="entrance-method">GET</span>
+          <div class="entrance-address"><span class="entrance-url">apiz2z.web.id/api/information/gempa</span><span class="entrance-caret"></span></div>
+          <span class="entrance-status">200 OK</span>
+        </div>
+        <div class="entrance-body"><div class="entrance-wait">menunggu respon…</div><div class="entrance-line">{</div><div class="entrance-line">  <span class="entrance-key">"status"</span>: <span class="entrance-bool">true</span>,</div><div class="entrance-line">  <span class="entrance-key">"creator"</span>: <span class="entrance-string">"Yannz2z"</span>,</div><div class="entrance-line">  <span class="entrance-key">"result"</span>: {</div><div class="entrance-line">    <span class="entrance-key">"Tanggal"</span>: <span class="entrance-string">"07 Des 2026"</span>,</div><div class="entrance-line">    <span class="entrance-key">"Jam"</span>: <span class="entrance-string">"14:10:25 WIB"</span>,</div><div class="entrance-line">    <span class="entrance-key">"Magnitude"</span>: <span class="entrance-string">"4.7"</span>,</div><div class="entrance-line">    <span class="entrance-key">"Kedalaman"</span>: <span class="entrance-string">"95 km"</span>,</div><div class="entrance-line">    <span class="entrance-key">"Wilayah"</span>: <span class="entrance-string">"77 km Selatan Bone Bolango"</span></div><div class="entrance-line">  }</div><div class="entrance-line">}</div></div>
+      </div>
+      <div class="entrance-end">
+        <img src="/assets/favicon.png" alt="" width="112" height="112">
+        <div>
+          <div class="entrance-title">${escapeText(titleText)}</div>
+          <div class="entrance-tagline">${escapeText(taglineText)}</div>
+        </div>
+      </div>`;
     document.body.appendChild(entranceScreen);
     document.documentElement.classList.remove('intro');
-    entranceScreen.addEventListener('click', closeEntrance);
-
-    // Angka persen ngikutin bar loading.
-    const percentElement = entranceScreen.querySelector('.entrance-percent');
-    const startTime = performance.now();
     const playingScreen = entranceScreen;
-    function drawPercent(now) {
-      if (entranceScreen !== playingScreen) return;
-      const progress = Math.min(1, (now - startTime) / (ENTRANCE_MILLISECONDS - 400));
-      percentElement.textContent = Math.round(100 * progress) + '%';
-      if (progress < 1) requestAnimationFrame(drawPercent);
-    }
-    requestAnimationFrame(drawPercent);
     setTimeout(() => { if (entranceScreen === playingScreen) closeEntrance(); }, ENTRANCE_MILLISECONDS);
   }
 
