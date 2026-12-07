@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f1ea">
+  <title>Profil · Yannz API</title>
+  <link rel="icon" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/profile.js" defer></script>
+</head>
+<body>
+  <div class="page">
+    <header class="card topbar">
+      <a class="brand" href="/"><img src="/assets/favicon.png" alt="" width="30" height="30"><span>Yannz API</span></a>
+      <nav class="nav">
+        <a href="/home" data-link="home">Home</a>
+        <a href="/docs">Docs</a>
+        <a href="/price" data-link="home">Price</a>
+        <a href="/profile" data-link="home" class="active">Profil</a>
+        <a href="/panel" data-link="panel" hidden>Panel</a>
+        <a href="/" data-link="login" hidden>Masuk</a>
+        <button type="button" data-action="logout" hidden>Keluar</button>
+      </nav>
+    </header>
+    <main>
+      <section class="card section">
+        <div class="profile">
+          <img class="avatar" src="/assets/favicon.png" alt="" width="56" height="56" data-part="avatar">
+          <div>
+            <h1 data-part="account-name">Profil</h1>
+            <div class="row small-text muted"><span data-part="account-email"></span><span class="badge accent" data-part="login-with"></span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card section">
+        <h2 class="section-title">Nama</h2>
+        <p class="section-note">Nama yang tampil di web, 2–24 huruf.</p>
+        <form data-form="name" novalidate>
+          <label class="field">Nama baru<input class="input" name="name" maxlength="24" autocomplete="nickname" required></label>
+          <div class="row actions"><button class="button small" type="submit">Simpan nama</button></div>
+          <p class="message" data-part="message" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="card section">
+        <h2 class="section-title">API key</h2>
+        <p class="section-note">Tulis sendiri (8–40 karakter: huruf, angka, - dan _) atau acak. Key lama langsung nggak berlaku.</p>
+        <div class="tile key-text" data-part="api-key">Bentar ya…</div>
+        <form data-form="api-key" novalidate>
+          <label class="field">API key custom<input class="input" name="apiKey" maxlength="40" autocomplete="off" spellcheck="false" placeholder="contoh: yannz-botku-2026" required></label>
+          <div class="row actions">
+            <button class="button small" type="submit">Pakai key ini</button>
+            <button class="button small secondary" type="button" data-action="random-key">Acak</button>
+            <button class="button small secondary" type="button" data-action="copy-key" hidden>Salin</button>
+          </div>
+          <p class="message" data-part="message" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="card section">
+        <h2 class="section-title">Email</h2>
+        <p class="section-note" data-part="email-note">Kode verifikasi dikirim ke email baru. Email baru aktif setelah kodenya dimasukin.</p>
+        <form data-form="email" novalidate>
+          <label class="field">Email baru<input class="input" name="email" type="email" autocomplete="email" required></label>
+          <label class="field" data-part="needs-password">Sandi sekarang<input class="input" name="password" type="password" autocomplete="current-password"></label>
+          <div class="row actions"><button class="button small" type="submit">Kirim kode</button></div>
+          <p class="message" data-part="message" aria-live="polite"></p>
+        </form>
+        <form data-form="email-code" novalidate hidden>
+          <label class="field">Kode dari email <span data-part="pending-email"></span><input class="input" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
+          <div class="row actions"><button class="button small" type="submit">Ganti email</button></div>
+          <p class="message" data-part="message" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="card section">
+        <h2 class="section-title">Sandi</h2>
+        <p class="section-note">Min. 8 karakter, ada huruf dan angka. Abis diganti, perangkat lain otomatis logout.</p>
+        <form data-form="password" novalidate>
+          <label class="field" data-part="needs-password">Sandi sekarang<input class="input" name="currentPassword" type="password" autocomplete="current-password"></label>
+          <div data-part="needs-code" hidden>
+            <p class="small-text muted">Akun kamu belum punya sandi. Minta kode ke email dulu buat bikin sandi.</p>
+            <div class="row actions"><button class="button small secondary" type="button" data-action="password-code">Kirim kode</button></div>
+            <label class="field">Kode dari email<input class="input" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+          </div>
+          <label class="field">Sandi baru<input class="input" name="newPassword" type="password" autocomplete="new-password" required></label>
+          <div class="row actions"><button class="button small" type="submit">Simpan sandi</button></div>
+          <p class="message" data-part="message" aria-live="polite"></p>
+        </form>
+      </section>
+    </main>
+    <footer class="footer">Yannz API</footer>
+  </div>
+</body>
+</html>

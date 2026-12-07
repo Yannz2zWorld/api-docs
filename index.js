@@ -161,6 +161,13 @@ app.get('/assets/:fileName', (request, response) => {
   // CSS, gambar, font: serve biasa
   response.sendFile(path.join(VIEWS_FOLDER, 'assets', fileName), { maxAge: '1h' });
 });
+// font di subfolder assets/fonts (rute /assets/:fileName di atas cuma 1 level)
+app.get('/assets/fonts/:fileName', (request, response) => {
+  if (!/^[A-Za-z0-9_-]+\.ttf$/.test(request.params.fileName)) return response.status(404).send('Not Found');
+  response.sendFile(path.join(VIEWS_FOLDER, 'assets', 'fonts', request.params.fileName), { maxAge: '30d' }, (error) => {
+    if (error && !response.headersSent) response.status(404).send('Not Found');
+  });
+});
 app.get('/favicon.ico', (request, response) => response.sendFile(path.join(VIEWS_FOLDER, 'assets', 'favicon.ico')));
 app.get('/apple-touch-icon.png', (request, response) => response.sendFile(path.join(VIEWS_FOLDER, 'assets', 'apple-touch-icon.png')));
 
@@ -266,6 +273,7 @@ app.get('/', async (request, response, next) => {
 app.get('/home', pageNeedsLogin, (request, response) => sendPage(response, 'home'));
 app.get('/docs', (request, response) => sendPage(response, 'docs'));
 app.get('/price', pageNeedsLogin, (request, response) => sendPage(response, 'premium'));
+app.get('/profile', pageNeedsLogin, (request, response) => sendPage(response, 'profile'));
 app.get('/panel', pageNeedsLogin, (request, response) => {
   if (!request.account.isOwner) return sendPage(response, '404', 404);
   sendPage(response, 'panel');

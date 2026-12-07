@@ -253,9 +253,28 @@ async function secureGoogleLink(userId) {
   }
 }
 
+// ---------- halaman Profil ----------
+async function findAuthById(userId) {
+  const rows = await query(`SELECT ${AUTH_COLUMNS} FROM users WHERE id = $1 LIMIT 1`, [userId]);
+  return rows[0] || null;
+}
+
+async function setDisplayName(userId, displayName) {
+  await query('UPDATE users SET display_name = $2, updated_at = NOW() WHERE id = $1', [userId, displayName]);
+}
+
+// email baru udah dibuktiin lewat kode. Bentrok sama akun lain -> error 23505 dari database.
+async function changeEmail(userId, newEmail) {
+  const rows = await query(
+    `UPDATE users SET email = $2, email_verified = true, updated_at = NOW() WHERE id = $1 RETURNING ${AUTH_COLUMNS}`,
+    [userId, normalizeEmail(newEmail)]
+  );
+  return rows[0] || null;
+}
+
 module.exports = {
   defaultAccountName, accountName, publicId, findByAnyId, OWNER_PUBLIC_ID,
-  findAuthByEmail,
+  findAuthByEmail, findAuthById, setDisplayName, changeEmail,
   createPasswordUser,
   markEmailVerified,
   setPassword,

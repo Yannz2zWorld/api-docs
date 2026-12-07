@@ -776,7 +776,12 @@
     renderEndpoints();
   }
 
-  findPart('endpoint-search').addEventListener('input', renderEndpoints);
+  // daftar endpoint panjang: digambar ulang abis jeda ngetik, bukan tiap huruf
+  let endpointSearchTimer = null;
+  findPart('endpoint-search').addEventListener('input', () => {
+    clearTimeout(endpointSearchTimer);
+    endpointSearchTimer = setTimeout(() => requestAnimationFrame(renderEndpoints), 150);
+  });
   findPart('endpoint-filter').addEventListener('click', (clickEvent) => {
     const filterButton = clickEvent.target.closest('[data-filter]');
     if (!filterButton) return;

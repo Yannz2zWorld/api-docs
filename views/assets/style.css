@@ -233,6 +233,8 @@ textarea.input { min-height: 90px; resize: vertical; }
 details.endpoint summary { list-style: none; cursor: pointer; }
 details.endpoint summary::-webkit-details-marker { display: none; }
 details.endpoint[open] { box-shadow: 6px 6px 0 var(--ink); }
+/* kartu yang lagi di luar layar nggak digambar, biar daftar panjang tetap enteng di-scroll */
+details.endpoint:not([open]) { content-visibility: auto; contain-intrinsic-size: auto 86px; }
 .code {
   font-family: var(--mono);
   font-size: 12.5px;
@@ -248,6 +250,7 @@ details.endpoint[open] { box-shadow: 6px 6px 0 var(--ink); }
 }
 .endpoint-admin .endpoint-path { margin: 6px 0 4px; }
 .endpoint-admin.is-deleted { opacity: 0.7; }
+.endpoint-admin { content-visibility: auto; contain-intrinsic-size: auto 150px; }
 .endpoint-edit { margin-top: 12px; padding-top: 12px; border-top: 2px dashed var(--grid-line); }
 .load-more { justify-content: center; margin: 12px 0; }
 .support-form { margin-top: 10px; }
@@ -407,9 +410,8 @@ body::before {
 
 /* 4 + 5. Kartu naik satu-satu, bayangannya "jatuh" belakangan */
 main > *, .info-cards > * { animation: rise-in 0.45s ease var(--enter-delay) both; }
-main > .card, .info-cards > .card, .login-wrap > .card { animation: rise-in 0.45s ease both, shadow-drop 0.3s ease both; }
+main > .card, .info-cards > .card, .login-wrap > .card { animation: rise-in 0.45s ease both; }
 @keyframes rise-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-@keyframes shadow-drop { from { box-shadow: 0 0 0 var(--ink); } to { box-shadow: var(--shadow); } }
 main > :nth-child(1) { animation-delay: calc(var(--enter-delay) + 0.08s), calc(var(--enter-delay) + 0.5s); }
 main > :nth-child(2) { animation-delay: calc(var(--enter-delay) + 0.14s), calc(var(--enter-delay) + 0.56s); }
 main > :nth-child(3) { animation-delay: calc(var(--enter-delay) + 0.20s), calc(var(--enter-delay) + 0.62s); }
@@ -426,10 +428,10 @@ main h1 { width: fit-content; max-width: 100%; animation: type-in 0.7s steps(14)
 @keyframes type-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 
 /* 7. Tombol: udah ada di .button:active (turun 2px, bayangan hilang). Biar halus: */
-.button { transition: transform 0.08s ease, box-shadow 0.08s ease; }
+.button { transition: transform 0.08s ease; }
 
 /* 8. Kartu/tile yang bisa diklik geser dikit pas hover */
-a.tile, button.tile, .quick-links a, .package-card { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+a.tile, button.tile, .quick-links a, .package-card { transition: transform 0.12s ease; }
 a.tile:hover, button.tile:hover, .quick-links a:hover, .package-card:hover { transform: translate(-2px, -2px); box-shadow: var(--shadow); }
 
 /* 9. Penanda tab Dev Panel meluncur (posisinya diatur panel.js) */

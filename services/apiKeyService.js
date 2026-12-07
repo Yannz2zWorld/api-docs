@@ -79,4 +79,25 @@ async function findKeyOwner(plainKey) {
   };
 }
 
-module.exports = { readActiveKey, makeNewKey, findKeyOwner };
+// apikey tulisan user sendiri. Key baru dimasukin dulu, baru key lama dicabut,
+// jadi kalau ternyata udah dipakai orang lain key lama nggak ikut hilang.
+const CUSTOM_KEY_PATTERN = /^[A-Za-z0-9_-]{8,40}$/;
+async function setCustomKey(userId, plainKey) {
+  let insertedRows;
+  try {
+    insertedRows = await query(
+      'INSERT INTO api_keys (user_id, name, key_hash, key_prefix, key_encrypted) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+      [userId, 'Custom', hashKey(plainKey), plainKey.slice(0, 8), encryptKey(plainKey)]
+    );
+  } catch (error) {
+    if (error.code === '23505') throw Object.assign(new Error('Key udah dipakai.'), { code: 'KEY_TAKEN' });
+    throw error;
+  }
+  await query(
+    `UPDATE api_keys SET status = 'revoked', revoked_at = NOW() WHERE user_id = $1 AND status = 'active' AND id <> $2`,
+    [userId, insertedRows[0].id]
+  );
+  return plainKey;
+}
+
+module.exports = { readActiveKey, makeNewKey, findKeyOwner, setCustomKey, CUSTOM_KEY_PATTERN };

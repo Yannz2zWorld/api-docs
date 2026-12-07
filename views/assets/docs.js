@@ -38,11 +38,9 @@
       : `<div class="locked"><p class="small-text">Endpoint ini khusus ${tierText}. Masuk dulu ya.</p><a class="button small" href="/?next=/docs">Masuk</a></div>`;
   }
 
+  // kartu cuma bikin judulnya dulu. Isinya (form, URL, cURL) baru dibikin pas kartu dibuka,
+  // biar 1000-an endpoint nggak bikin halaman berat.
   function makeEndpointCard(endpoint, endpointIndex) {
-    const parameterFields = endpoint.parameters.map((parameter) => `
-      <label class="field">${YannApi.escapeText(parameter.name)}${parameter.required ? ' *' : ''}${parameter.description ? ` <span class="muted">· ${YannApi.escapeText(parameter.description)}</span>` : ''}
-        <input class="input" name="${YannApi.escapeText(parameter.name)}" value="${YannApi.escapeText(parameter.example || '')}">
-      </label>`).join('');
     return `
       <details class="card section endpoint" data-index="${endpointIndex}">
         <summary class="list-item">
@@ -50,6 +48,16 @@
           <span class="list-main"><span class="list-title">${YannApi.escapeText(endpoint.name)}</span><br><span class="endpoint-path">${YannApi.escapeText(endpoint.path)}</span></span>
           <span class="badge ${endpoint.premium ? 'accent' : ''}">${endpoint.premium ? (isLocked(endpoint) ? '🔒 ' : '') + tierLabel(endpoint) : YannApi.escapeText(endpoint.category)}</span>
         </summary>
+        <div data-part="card-body"></div>
+      </details>`;
+  }
+
+  function makeEndpointBody(endpoint) {
+    const parameterFields = endpoint.parameters.map((parameter) => `
+      <label class="field">${YannApi.escapeText(parameter.name)}${parameter.required ? ' *' : ''}${parameter.description ? ` <span class="muted">· ${YannApi.escapeText(parameter.description)}</span>` : ''}
+        <input class="input" name="${YannApi.escapeText(parameter.name)}" value="${YannApi.escapeText(parameter.example || '')}">
+      </label>`).join('');
+    return `
         <p class="muted small-text">${YannApi.escapeText(endpoint.description)}</p>
         ${isLocked(endpoint) ? lockedHtml(endpoint) : `
         <form data-form="try">${parameterFields || '<p class="muted small-text">Nggak ada parameter.</p>'}
@@ -59,8 +67,7 @@
         <pre class="code code-sample" data-part="code-sample">${YannApi.escapeText(makeCodeSample(endpoint, null))}</pre>
         <button class="button small secondary" type="button" data-action="copy-code">Salin kode</button>`}
         <pre class="code" data-part="result" hidden></pre>
-        <div class="media-preview" data-part="media" hidden></div>
-      </details>`;
+        <div class="media-preview" data-part="media" hidden></div>`;
   }
 
   // isi body POST: dari form kalau ada, kalau nggak dari contoh parameter
@@ -242,7 +249,19 @@
     renderCategories();
     renderEndpoints();
   });
-  searchInput.addEventListener('input', renderEndpoints);
+  // isi kartu dibikin sekali, pas pertama dibuka ('toggle' nggak naik ke atas, jadi ditangkep di fase capture)
+  endpointList.addEventListener('toggle', (toggleEvent) => {
+    const cardElement = toggleEvent.target;
+    if (!cardElement.open || !cardElement.matches('details.endpoint')) return;
+    const cardBody = cardElement.querySelector('[data-part="card-body"]');
+    if (!cardBody.childElementCount) cardBody.innerHTML = makeEndpointBody(allEndpoints[Number(cardElement.dataset.index)]);
+  }, true);
+  // pencarian nunggu jeda ngetik sebentar, biar daftar nggak digambar ulang tiap huruf
+  let searchTimer = null;
+  searchInput.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => requestAnimationFrame(renderEndpoints), 150);
+  });
   // Contoh URL ikut berubah waktu parameter diketik.
   endpointList.addEventListener('input', (inputEvent) => {
     const cardElement = inputEvent.target.closest('[data-index]');
