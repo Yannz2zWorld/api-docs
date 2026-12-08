@@ -87,11 +87,21 @@ async function findKeyOwner(plainKey) {
   };
 }
 
+// key yang udah dicabut tetap nyimpen hash-nya, jadi isi key yang sama nggak bisa dipakai lagi.
+// Hash key yang udah dicabut diganti penanda biar isinya bisa dipakai ulang. Riwayatnya tetap ada.
+async function releaseRevokedKey(plainKey) {
+  await query(
+    `UPDATE api_keys SET key_hash = 'revoked:' || id::text WHERE key_hash = $1 AND status = 'revoked'`,
+    [hashKey(plainKey)]
+  );
+}
+
 // apikey tulisan user sendiri. Key baru dimasukin dulu, baru key lama dicabut,
 // jadi kalau ternyata udah dipakai orang lain key lama nggak ikut hilang.
 const CUSTOM_KEY_PATTERN = /^[A-Za-z0-9_-]{8,40}$/;
 async function setCustomKey(userId, plainKey) {
   let insertedRows;
+  await releaseRevokedKey(plainKey);
   try {
     insertedRows = await query(
       'INSERT INTO api_keys (user_id, name, key_hash, key_prefix, key_encrypted) VALUES ($1, $2, $3, $4, $5) RETURNING id',
@@ -112,6 +122,7 @@ async function setCustomKey(userId, plainKey) {
 // durationDays null = permanen. 0 = langsung nggak berlaku. plainKey kosong = dibikinin acak.
 async function makeDevKey(ownerId, devKeyInput) {
   const plainKey = devKeyInput.plainKey || makeRandomKey();
+  await releaseRevokedKey(plainKey);
   try {
     await query(
       `INSERT INTO api_keys (user_id, name, key_hash, key_prefix, key_encrypted, custom, tier, expires_at, issued_by)
