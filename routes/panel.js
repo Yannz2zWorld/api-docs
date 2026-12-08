@@ -1,5 +1,5 @@
 'use strict';
-// API Dev Panel (khusus OWNER_EMAIL, sekaligus akun CS): ringkasan, user + support, aktivitas, endpoint, setelan.
+// API Dev Panel (khusus OWNER_EMAIL, sekaligus akun CS): ringkasan, user + support, aktivitas, API key buatan dev, endpoint, setelan.
 const express = require('express');
 const { query } = require('../lib/db');
 const userService = require('../services/userService');
@@ -9,6 +9,7 @@ const endpointService = require('../services/endpointService');
 const healthService = require('../services/healthService');
 const { readKyzzQuota } = require('../lib/kyzzProxy');
 const premiumService = require('../services/premiumService');
+const apiKeyService = require('../services/apiKeyService');
 const crypto = require('crypto');
 const { apiNeedsOwner } = require('../lib/session');
 const { readVisitorIp } = require('../lib/visitor');
@@ -464,6 +465,80 @@ router.get('/cron/health', async (request, response) => {
   } catch (error) {
     console.error('Cek kesehatan gagal:', error.code || error.message);
     response.status(500).json({ success: false, error: 'HEALTH_CHECK_FAILED' });
+  }
+});
+
+// ---------- API key buatan dev ----------
+// Rank pakai rank paket yang ada. Masa berlaku 0-1000 hari (0 = langsung nggak berlaku) atau permanen.
+function readDevKeyDuration(durationInput) {
+  if (durationInput.permanent === true) return { durationDays: null };
+  const durationDays = Number(durationInput.durationDays);
+  if (!Number.isInteger(durationDays) || durationDays < 0 || durationDays > apiKeyService.DEV_KEY_MAXIMUM_DAYS) {
+    return { errorText: `Masa berlaku 0 sampai ${apiKeyService.DEV_KEY_MAXIMUM_DAYS} hari, atau centang Permanen.` };
+  }
+  return { durationDays };
+}
+
+function writeDevKeyAudit(request, action, keyId, metadata) {
+  return auditService.writeAudit({
+    actorUserId: request.account.id, action, targetType: 'api_key', targetId: keyId,
+    metadata, ipAddress: readVisitorIp(request)
+  }).catch(() => {});
+}
+
+router.get('/panel/api/dev-keys', async (request, response, next) => {
+  try {
+    response.json({ success: true, keys: await apiKeyService.listDevKeys(), maximumDays: apiKeyService.DEV_KEY_MAXIMUM_DAYS });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/panel/api/dev-keys', async (request, response, next) => {
+  try {
+    const devKeyInput = request.body || {};
+    const customKey = String(devKeyInput.key || '').trim();
+    const keyNote = String(devKeyInput.note || '').trim().slice(0, 60);
+    if (!premiumService.PACKAGE_TIERS.includes(devKeyInput.tier)) return sendBadRequest(response, 'Pilih rank-nya dulu.');
+    if (customKey && !apiKeyService.CUSTOM_KEY_PATTERN.test(customKey)) {
+      return sendBadRequest(response, 'Key custom 8-40 karakter: huruf, angka, - atau _.');
+    }
+    const durationResult = readDevKeyDuration(devKeyInput);
+    if (durationResult.errorText) return sendBadRequest(response, durationResult.errorText);
+    const plainKey = await apiKeyService.makeDevKey(request.account.id, {
+      plainKey: customKey, tier: devKeyInput.tier, durationDays: durationResult.durationDays, note: keyNote
+    });
+    await writeDevKeyAudit(request, 'make_dev_key', null, { tier: devKeyInput.tier, durationDays: durationResult.durationDays, note: keyNote });
+    response.json({ success: true, apiKey: plainKey });
+  } catch (error) {
+    if (error.code === 'KEY_TAKEN') return response.status(409).json({ success: false, error: 'KEY_TAKEN', message: 'Key itu udah dipakai, coba yang lain.' });
+    next(error);
+  }
+});
+
+router.post('/panel/api/dev-keys/:keyId/duration', async (request, response, next) => {
+  try {
+    if (!UUID_PATTERN.test(request.params.keyId)) return sendBadRequest(response, 'ID key-nya nggak valid.');
+    const durationResult = readDevKeyDuration(request.body || {});
+    if (durationResult.errorText) return sendBadRequest(response, durationResult.errorText);
+    const isChanged = await apiKeyService.changeDevKeyDuration(request.params.keyId, durationResult.durationDays);
+    if (!isChanged) return response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Key-nya nggak ketemu atau udah dicabut.' });
+    await writeDevKeyAudit(request, 'change_dev_key', request.params.keyId, { durationDays: durationResult.durationDays });
+    response.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/panel/api/dev-keys/:keyId/revoke', async (request, response, next) => {
+  try {
+    if (!UUID_PATTERN.test(request.params.keyId)) return sendBadRequest(response, 'ID key-nya nggak valid.');
+    const isRevoked = await apiKeyService.revokeDevKey(request.params.keyId);
+    if (!isRevoked) return response.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Key-nya nggak ketemu atau udah dicabut.' });
+    await writeDevKeyAudit(request, 'revoke_dev_key', request.params.keyId, {});
+    response.json({ success: true });
+  } catch (error) {
+    next(error);
   }
 });
 

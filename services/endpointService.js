@@ -84,13 +84,20 @@ async function checkPremiumAccess(request, response, requiredTier) {
   const givenKey = request.get('x-api-key') || request.query.apikey || '';
   let userId;
   let premiumState;
+  // key buatan dev: jatah harian dihitung per key
+  let devKeyId = null;
   if (givenKey) {
     const keyOwner = await apiKeyService.findKeyOwner(givenKey);
     if (!keyOwner || keyOwner.userStatus !== 'active') return { statusCode: 401, message: 'API key-nya salah atau udah nggak berlaku.' };
     userId = keyOwner.userId;
-    premiumState = premiumService.readPremiumState({
-      email: keyOwner.email, tier: keyOwner.tier, tier_expires_at: keyOwner.tierExpiresAt, permanent_tier: keyOwner.permanentTier
-    });
+    if (keyOwner.keyTier) {
+      devKeyId = keyOwner.keyId;
+      premiumState = premiumService.readKeyPremiumState(keyOwner.keyTier);
+    } else {
+      premiumState = premiumService.readPremiumState({
+        email: keyOwner.email, tier: keyOwner.tier, tier_expires_at: keyOwner.tierExpiresAt, permanent_tier: keyOwner.permanentTier
+      });
+    }
   } else {
     const account = await loadAccount(request, response).catch(() => null);
     if (!account) return { statusCode: 401, message: 'Endpoint Premium butuh apikey. Bikin dulu di halaman Home ya.' };
@@ -102,7 +109,9 @@ async function checkPremiumAccess(request, response, requiredTier) {
     return { statusCode: 403, message: `Endpoint ini khusus ${tierText}. Ambil paketnya di /price.` };
   }
   if (premiumState.isOwner) return null;
-  const stillHasQuota = await premiumService.useDailyRequest(userId, premiumState.dailyRequestLimit);
+  const stillHasQuota = devKeyId
+    ? await premiumService.useKeyDailyRequest(devKeyId, premiumState.dailyRequestLimit)
+    : await premiumService.useDailyRequest(userId, premiumState.dailyRequestLimit);
   if (!stillHasQuota) {
     return { statusCode: 429, message: `Jatah ${premiumState.dailyRequestLimit.toLocaleString('id-ID')} request hari ini udah habis. Reset jam 00.00 WIB, atau naik rank di /price.` };
   }

@@ -1,5 +1,5 @@
 'use strict';
-// Dev Panel (sekaligus CS): Ringkasan, Pengguna + Kelola user (Add plan, blokir, riwayat), Aktivitas, Premium, Endpoint, Kesehatan API, Pengaturan.
+// Dev Panel (sekaligus CS): Ringkasan, Pengguna + Kelola user (Add plan, blokir, riwayat), Aktivitas, Premium, API Key, Endpoint, Kesehatan API, Pengaturan.
 (async function () {
   const account = await YannApi.setupTopbar();
   if (!account || !account.isOwner) return location.assign('/home');
@@ -14,7 +14,8 @@
     delete_qris_manual: 'Hapus QRIS manual', new_api_key: 'Bikin API key', cancel_order: 'Batalin pesanan',
     edit_endpoint: 'Edit endpoint', hide_endpoint: 'Sembunyiin endpoint', show_endpoint: 'Munculin endpoint',
     delete_endpoint: 'Hapus endpoint', restore_endpoint: 'Pulihin endpoint', reset_endpoint: 'Balikin endpoint ke file',
-    grant_plan: 'CS kasih plan', remove_plan: 'CS cabut plan', reset_usage: 'CS reset jatah', force_logout: 'CS logout paksa'
+    grant_plan: 'CS kasih plan', remove_plan: 'CS cabut plan', reset_usage: 'CS reset jatah', force_logout: 'CS logout paksa',
+    make_dev_key: 'Bikin key dev', change_dev_key: 'Ubah masa berlaku key dev', revoke_dev_key: 'Cabut key dev'
   };
   const loadedTabs = new Set();
 
@@ -43,6 +44,7 @@
     if (tabName === 'users' && !loadedTabs.has('users')) loadUsers(false);
     if (tabName === 'activity') loadActivityTab();
     if (tabName === 'premium') loadPremium();
+    if (tabName === 'dev-keys') loadDevKeys();
     if (tabName === 'endpoints') loadEndpoints();
     if (tabName === 'health') loadHealth();
     if (tabName === 'settings' && !loadedTabs.has('settings')) loadSettings();
@@ -88,7 +90,7 @@
   }
 
   // ---------- Pengguna & Support ----------
-  const TIER_NAMES = { PREMIUM: 'Premium', SULTAN: 'Kontolodon 🥶', FREEDOM: 'yare-yare😎' };
+  const TIER_NAMES = { PREMIUM: 'Premium', SULTAN: 'Kontolodon 🥶', SEPUH: 'Sepuh', FREEDOM: 'yare-yare😎' };
   let searchTimer = null;
   let userFilter = 'all';
   let loadedUserCount = 0;
@@ -688,7 +690,100 @@
     }
   });
 
-  // ---------- Endpoint ----------
+  // ---------- API Key buatan dev ----------
+  // Rank & jatah harian ikut key-nya. Masa berlaku 0-1000 hari (0 = langsung nggak berlaku) atau permanen.
+  const devKeyForm = document.querySelector('[data-form="dev-key"]');
+
+  function devKeyExpiryText(devKey) {
+    if (!devKey.expiresAt) return 'Permanen';
+    const expiryDate = new Date(devKey.expiresAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+    return devKey.expired ? `Habis ${expiryDate}` : `Sampai ${expiryDate}`;
+  }
+
+  async function loadDevKeys() {
+    const devKeyResult = await YannApi.request('/panel/api/dev-keys');
+    if (!devKeyResult.ok) {
+      findPart('dev-key-list').innerHTML = `<div class="empty">${YannApi.escapeText(devKeyResult.data.message || 'Gagal ngambil daftar key.')}</div>`;
+      return;
+    }
+    const devKeys = devKeyResult.data.keys;
+    findPart('dev-key-count').textContent = devKeys.length + ' key';
+    findPart('dev-key-list').innerHTML = devKeys.length
+      ? devKeys.map((devKey) => `
+          <div class="tile list-item" data-dev-key="${devKey.id}" data-plain-key="${YannApi.escapeText(devKey.plainKey || '')}">
+            <span class="list-main"><span class="list-title"><code>${YannApi.escapeText(devKey.plainKey || devKey.prefix + '…')}</code></span><br>
+              <span class="muted small-text">${YannApi.escapeText(devKey.note)} · ${TIER_NAMES[devKey.tier] || devKey.tier} · ${devKey.usageToday} request hari ini · ${devKey.lastUsedAt ? 'dipakai ' + YannApi.timeAgo(devKey.lastUsedAt) : 'belum dipakai'}</span><br>
+              <span class="badge ${devKey.expired ? 'danger' : 'good'}">${devKeyExpiryText(devKey)}</span></span>
+            <span class="row actions">
+              <input class="input" type="number" inputmode="numeric" min="0" max="1000" step="1" placeholder="Hari" aria-label="Masa berlaku baru (hari)" data-key-days>
+              <label class="switch"><input type="checkbox" data-key-permanent><span class="switch-track"></span>Permanen</label>
+              <button type="button" class="button small secondary" data-key-action="duration">Ubah masa berlaku</button>
+              <button type="button" class="button small secondary" data-key-action="copy"${devKey.plainKey ? '' : ' disabled'}>Salin</button>
+              <button type="button" class="button small danger" data-key-action="revoke">Cabut</button>
+            </span>
+          </div>`).join('')
+      : '<div class="empty">Belum ada key buatan dev.</div>';
+  }
+
+  function syncDevKeyDurationField() {
+    const isPermanent = devKeyForm.elements.permanent.checked;
+    devKeyForm.elements.durationDays.disabled = isPermanent;
+    devKeyForm.elements.durationDays.required = !isPermanent;
+  }
+  devKeyForm.elements.permanent.addEventListener('change', syncDevKeyDurationField);
+
+  devKeyForm.addEventListener('submit', async (submitEvent) => {
+    submitEvent.preventDefault();
+    const makeResult = await YannApi.request('/panel/api/dev-keys', {
+      method: 'POST',
+      body: {
+        key: devKeyForm.elements.key.value,
+        note: devKeyForm.elements.note.value,
+        tier: devKeyForm.elements.tier.value,
+        durationDays: Number(devKeyForm.elements.durationDays.value),
+        permanent: devKeyForm.elements.permanent.checked
+      }
+    });
+    showFormMessage('dev-key-message', makeResult.ok, makeResult.ok ? `Key jadi: ${makeResult.data.apiKey}` : (makeResult.data.message || 'Gagal bikin key.'));
+    if (makeResult.ok) {
+      devKeyForm.reset();
+      syncDevKeyDurationField();
+      loadDevKeys();
+    }
+  });
+
+  findPart('dev-key-list').addEventListener('click', async (clickEvent) => {
+    const keyButton = clickEvent.target.closest('[data-key-action]');
+    if (!keyButton) return;
+    const keyItem = keyButton.closest('[data-dev-key]');
+    const keyAction = keyButton.dataset.keyAction;
+    if (keyAction === 'copy') {
+      try {
+        await navigator.clipboard.writeText(keyItem.dataset.plainKey);
+        YannApi.showToast('API key udah disalin');
+      } catch {
+        YannApi.showToast('Gagal nyalin');
+      }
+      return;
+    }
+    // kolom hari kosong jangan dianggap 0 (key langsung mati)
+    if (keyAction === 'duration' && !keyItem.querySelector('[data-key-permanent]').checked && keyItem.querySelector('[data-key-days]').value === '') {
+      return YannApi.showToast('Isi jumlah harinya dulu, atau centang Permanen.');
+    }
+    if (keyAction === 'revoke' && !(await YannApi.askConfirm('Yang pakai key ini langsung nggak bisa akses endpoint Premium lagi.', { title: 'Cabut key ini?', confirmText: 'Cabut', danger: true }))) return;
+    keyButton.disabled = true;
+    const keyResult = keyAction === 'revoke'
+      ? await YannApi.request(`/panel/api/dev-keys/${encodeURIComponent(keyItem.dataset.devKey)}/revoke`, { method: 'POST', body: {} })
+      : await YannApi.request(`/panel/api/dev-keys/${encodeURIComponent(keyItem.dataset.devKey)}/duration`, {
+        method: 'POST',
+        body: { durationDays: Number(keyItem.querySelector('[data-key-days]').value), permanent: keyItem.querySelector('[data-key-permanent]').checked }
+      });
+    keyButton.disabled = false;
+    if (!keyResult.ok) return YannApi.showToast(keyResult.data.message || 'Gagal. Coba lagi.');
+    YannApi.showToast(keyAction === 'revoke' ? 'Key-nya udah dicabut.' : 'Masa berlaku udah diubah, dihitung dari sekarang.');
+    loadDevKeys();
+  });
+
   // ---------- Endpoint ----------
   // Endpoint dari file plugin/. Edit, plan, sembunyiin & hapus disimpan di database, file-nya nggak berubah.
   let panelEndpoints = [];

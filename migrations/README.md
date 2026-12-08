@@ -22,6 +22,7 @@ Apply in order to the configured Neon database (Neon SQL editor or `psql "$DATAB
 24. `024_endpoint_aliases.sql` — `endpoint_aliases` (Developer panel → Endpoints → "Tampilkan": a backup shown as a version, e.g. `/api/anime/anichin/detail-v2`). Optional: without it the button answers `MIGRATION_REQUIRED`.
 25. `025_endpoint_edits.sql` — `endpoints.custom_name/custom_description/custom_path/custom_category` (Developer panel → Endpoints → "Edit"). Optional: without it the edit form answers `MIGRATION_REQUIRED`.
 26. `033_endpoint_health.sql` — `endpoint_health` (Developer panel → "Kesehatan API": hasil cek otomatis tiap 12 jam dan error dari user). Optional: without it the tab answers `MIGRATION_REQUIRED` and user errors are not recorded.
+27. `034_dev_keys.sql` — the `api_keys.tier` check now allows the current package ranks (PREMIUM, SULTAN, SEPUH, FREEDOM), for keys made in Developer panel → "API Key" (own rank, own daily quota in `key_quota_counters`, 0–1000 days or permanent). No rows change. Required before making a key there.
 
 All files are additive/idempotent (`CREATE ... IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`) and never drop data. The application does not run DDL at request time.
 

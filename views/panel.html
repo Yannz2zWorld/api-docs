@@ -31,6 +31,7 @@
         <button type="button" data-tab="users">Pengguna</button>
         <button type="button" data-tab="activity">Aktivitas</button>
         <button type="button" data-tab="premium">Premium</button>
+        <button type="button" data-tab="dev-keys">API Key</button>
         <button type="button" data-tab="endpoints">Endpoint</button>
         <button type="button" data-tab="health">Kesehatan API</button>
         <button type="button" data-tab="settings">Setelan</button>
@@ -161,6 +162,33 @@
         <section class="card section">
           <h2 class="section-title">Pesanan terbaru</h2>
           <div data-part="order-list"></div>
+        </section>
+      </div>
+
+      <div data-panel="dev-keys" hidden>
+        <section class="card section">
+          <h2 class="section-title">Bikin API key</h2>
+          <p class="section-note">Key ini punya rank &amp; jatah request hariannya sendiri, nggak ikut akun kamu. Key pribadi kamu di Home nggak berubah.</p>
+          <form class="package-form" data-form="dev-key">
+            <label class="field">Isi key (kosongin biar dibikinin acak)<input class="input" name="key" maxlength="40" pattern="[A-Za-z0-9_\-]{8,40}" placeholder="zeroapikey-acak" autocomplete="off"></label>
+            <label class="field">Catatan<input class="input" name="note" maxlength="60" placeholder="Buat siapa, misal: bot WA Budi" autocomplete="off"></label>
+            <div class="field">Rank
+              <div class="choice-row" role="radiogroup" aria-label="Rank key">
+                <label class="choice"><input type="radio" name="tier" value="PREMIUM" checked><span>Premium</span></label>
+                <label class="choice"><input type="radio" name="tier" value="SULTAN"><span>Kontolodon 🥶</span></label>
+                <label class="choice"><input type="radio" name="tier" value="SEPUH"><span>Sepuh</span></label>
+                <label class="choice"><input type="radio" name="tier" value="FREEDOM"><span>yare-yare😎</span></label>
+              </div>
+            </div>
+            <label class="field">Masa berlaku (hari, 0-1000)<input class="input" name="durationDays" type="number" inputmode="numeric" min="0" max="1000" step="1" placeholder="30" required></label>
+            <label class="switch"><input type="checkbox" name="permanent"><span class="switch-track"></span>Permanen (nggak ada tanggal habis)</label>
+            <div class="row actions"><button class="button small" type="submit">Bikin key</button></div>
+            <p class="message" data-part="dev-key-message" role="status"></p>
+          </form>
+        </section>
+        <section class="card section">
+          <div class="row space-between"><h2 class="section-title">Key buatan dev</h2><span class="muted small-text" data-part="dev-key-count"></span></div>
+          <div class="list" data-part="dev-key-list"></div>
         </section>
       </div>
 

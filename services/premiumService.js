@@ -116,6 +116,15 @@ async function readUserPremium(userId) {
   return userRow ? readPremiumState(userRow) : { ...FREE_STATE };
 }
 
+// key buatan dev: rank & jatah harian ikut key-nya, bukan akun developer
+function readKeyPremiumState(keyTier) {
+  if (!PACKAGE_TIERS.includes(keyTier)) return { ...FREE_STATE };
+  return {
+    isPremium: true, tier: keyTier, tierName: TIER_NAMES[keyTier], expiresAt: null, permanentTier: null,
+    permanentTierName: null, dailyRequestLimit: DAILY_REQUEST_LIMITS[keyTier], isOwner: false
+  };
+}
+
 // boleh buka endpoint yang minimal rank-nya requiredTier?
 function hasTierAccess(premiumState, requiredTier) {
   if (premiumState.isOwner) return true;
@@ -132,6 +141,18 @@ async function useDailyRequest(userId, dailyRequestLimit) {
         AND ($2::int IS NULL OR last_usage_reset < timezone('Asia/Jakarta', NOW())::date OR daily_usage < $2::int)
       RETURNING daily_usage`,
     [userId, dailyRequestLimit]
+  );
+  return usageRows.length > 0;
+}
+
+// sama kayak useDailyRequest, tapi dihitung per key (key buatan dev)
+async function useKeyDailyRequest(keyId, dailyRequestLimit) {
+  const usageRows = await query(
+    `INSERT INTO key_quota_counters (api_key_id, usage_date, request_count) VALUES ($1, timezone('Asia/Jakarta', NOW())::date, 1)
+     ON CONFLICT (api_key_id, usage_date) DO UPDATE SET request_count = key_quota_counters.request_count + 1, updated_at = NOW()
+      WHERE $2::int IS NULL OR key_quota_counters.request_count < $2::int
+     RETURNING request_count`,
+    [keyId, dailyRequestLimit]
   );
   return usageRows.length > 0;
 }
@@ -568,6 +589,7 @@ async function readIncomeSummary() {
 
 module.exports = {
   PremiumError, PAYMENT_METHODS, PACKAGE_TIERS, TIER_NAMES, readPremiumState, readUserPremium, hasTierAccess, useDailyRequest,
+  readKeyPremiumState, useKeyDailyRequest,
   grantPlan, removePlan, resetDailyUsage,
   readPaymentSettings, listAvailableMethods, readPaymentSettingsProblem, savePaymentSettings,
   saveQrisManualImage, deleteQrisManualImage, readQrisManualImage,
