@@ -272,6 +272,21 @@ router.post('/panel/api/premium/orders/:orderId/reject', apiNeedsOwner, async (r
   }
 });
 
+// Toko ys-digital.store dan CDN pakai akun Meldapay yang sama, jadi webhook mereka masuk ke sini.
+// Yang bukan pesanan apiz2z diteruskan (cuma invoice_id). Mereka cek ulang sendiri ke Meldapay,
+// jadi terusan ini nggak bisa dipakai buat bikin pesanan palsu jadi lunas.
+const PAID_INVOICE_FORWARD_URLS = ['https://ys-digital.store/webhooks/meldapay', 'https://cdn.yann-ajah.web.id/api/keys/meldapay-paid'];
+async function forwardPaidInvoice(invoiceId) {
+  await Promise.all(PAID_INVOICE_FORWARD_URLS.map(forwardUrl =>
+    fetch(forwardUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ invoice_id: invoiceId }),
+      signal: AbortSignal.timeout(8000)
+    }).catch(error => console.error('Terusan webhook gagal:', forwardUrl, error.message))
+  ));
+}
+
 // ---------- Webhook QRIS otomatis (body mentah buat cek X-Signature) ----------
 webhookRouter.post('/webhooks/payment', express.raw({ type: () => true, limit: '64kb' }), async (request, response) => {
   if (!meldapayService.isValidWebhookSignature(request.body, request.get('x-signature'))) {
@@ -286,7 +301,8 @@ webhookRouter.post('/webhooks/payment', express.raw({ type: () => true, limit: '
   try {
     const webhookData = webhookPayload.data || {};
     if (webhookPayload.event === 'deposit.paid' && webhookData.invoice_id) {
-      await premiumService.markGatewayInvoicePaid(webhookData.invoice_id, webhookData.amount, webhookData.net_amount);
+      const isOurOrder = await premiumService.markGatewayInvoicePaid(webhookData.invoice_id, webhookData.amount, webhookData.net_amount);
+      if (!isOurOrder) await forwardPaidInvoice(String(webhookData.invoice_id));
     }
     response.sendStatus(200);
   } catch (error) {
