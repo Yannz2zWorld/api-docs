@@ -414,7 +414,49 @@ async function markOrderPaid(orderId, netAmount, reviewerId = null) {
      )${APPLY_PLAN_SQL}`,
     [orderId, netAmount !== null && netAmount !== undefined && Number.isFinite(Number(netAmount)) ? Number(netAmount) : null, reviewerId, PACKAGE_TIERS, payableStatuses]
   );
+  if (updatedRows.length > 0) await announceOrderToGroup(orderId);
   return updatedRows.length > 0;
+}
+
+// ---------- Notif grup Telegram ----------
+// Tiap pesanan yang lunas dikabarin ke grup (TELEGRAM_GROUP_BOT_TOKEN, TELEGRAM_GROUP_CHAT_ID).
+// Nama pembeli disamarkan. Kalau gagal, pesanan tetap jalan.
+const METHOD_NAMES = { qris_auto: 'QRIS otomatis', qris_manual: 'QRIS manual', gopay: 'GoPay', dana: 'DANA' };
+function escapeHtml(text) {
+  return String(text || '').replace(/[&<>]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[character]));
+}
+function hideBuyerName(name) {
+  const buyerName = String(name || 'Pembeli').trim() || 'Pembeli';
+  return buyerName.slice(0, Math.min(3, Math.ceil(buyerName.length / 2))) + '***';
+}
+async function announceOrderToGroup(orderId) {
+  const botToken = String(process.env.TELEGRAM_GROUP_BOT_TOKEN || '').trim();
+  const chatId = String(process.env.TELEGRAM_GROUP_CHAT_ID || '').trim();
+  if (!botToken || !chatId) return false;
+  try {
+    const orderRow = (await query(
+      `SELECT premium_orders.id, premium_orders.package_name, premium_orders.duration_days, premium_orders.amount, premium_orders.method, users.name
+         FROM premium_orders JOIN users ON users.id = premium_orders.user_id WHERE premium_orders.id = $1`, [orderId]))[0];
+    if (!orderRow) return false;
+    const messageText = [
+      '🛒 <b>Order baru</b> — apiz2z.web.id',
+      `Produk : ${escapeHtml(orderRow.package_name)}${orderRow.duration_days === null ? ' (permanen)' : ''}`,
+      `Harga  : Rp${Number(orderRow.amount).toLocaleString('id-ID')}`,
+      `Pembeli: ${escapeHtml(hideBuyerName(orderRow.name))}`,
+      `Bayar  : ${escapeHtml(METHOD_NAMES[orderRow.method] || orderRow.method)}`,
+      `Kode   : ${escapeHtml(orderRow.id)}`
+    ].join('\n');
+    const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text: messageText, parse_mode: 'HTML', disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(5000)
+    });
+    return response.ok;
+  } catch (error) {
+    console.error('Notif grup Telegram gagal:', error.message);
+    return false;
+  }
 }
 
 // ---------- Support (Dev Panel) ----------
