@@ -83,7 +83,7 @@ Sumbernya ketahuan dari isian `source` di tiap file.
 
 | Sumber | Jumlah | Apikey |
 |--------|--------|--------|
-| nexray | 371 | tidak |
+| nexray | 188 (yang rusak sudah dihapus) | tidak |
 | theresav | 23 (termasuk 6 NSFW: ass, bdsm, cum, gangbang, hentai, masturbation) | ya, env `THERESAV_API_KEY` |
 | kyzz | 741 | ya, env `KYZZ_API_KEY` |
 | pitucode | 1 | ya, env `PITUCODE_API_KEY` |
