@@ -85,7 +85,7 @@ Sumbernya ketahuan dari isian `source` di tiap file.
 |--------|--------|--------|
 | nexray | 188 (yang rusak sudah dihapus) | tidak |
 | theresav | 23 (termasuk 6 NSFW: ass, bdsm, cum, gangbang, hentai, masturbation) | ya, env `THERESAV_API_KEY` |
-| kyzz | 737 | ya, env `KYZZ_API_KEY` |
+| kyzz | 736 | ya, env `KYZZ_API_KEY` |
 | pitucode | 1 | ya, env `PITUCODE_API_KEY` |
 
 Di Docs, endpoint dari luar tampil biasa (asal nggak kelihatan). Di Dev Panel, ada badge sumber dan filter per sumber.
