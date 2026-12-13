@@ -1,5 +1,5 @@
 'use strict';
-const { readYoutubeAudio } = require('../../lib/apicloudProxy');
+const { proxyNexray } = require('../../lib/nexrayProxy');
 
 module.exports = {
   name: 'YouTube-MP3',
@@ -7,12 +7,10 @@ module.exports = {
   path: '/api/downloader/ytmp3',
   method: 'GET',
   premium: false,
-  source: 'apicloud',
+  source: 'nexray',
   description: 'Download MP3 dari YouTube',
   parameters: [{"name": "url", "required": true}],
   async run({ values, cdn }) {
-    // sumber lama (nexray/kyzz/dinonic) ngasih link mp3 yang udah mati, jadi pakai api-cloud
-    const audio = await readYoutubeAudio(values.url, cdn);
-    return { title: audio.title, duration: audio.duration, filesize: audio.size, url: audio.url };
+    return proxyNexray('/downloader/ytmp3', 'GET', values, cdn);
   }
 };

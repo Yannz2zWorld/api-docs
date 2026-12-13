@@ -121,7 +121,7 @@ async function checkPremiumAccess(request, response, requiredTier) {
 // ---------- Clone: fitur yang sama dari sumber beda ----------
 // Docs cuma nampilin 1 per fitur. Kalau yang utama error dari sumbernya, request yang sama dicoba ke clone berikutnya.
 // Dinonic sumber utama: kalau fiturnya ada di Dinonic, Dinonic dicoba duluan, sisanya jadi cadangan.
-const SOURCE_ORDER = ['local', 'dinonic', 'nexray', 'theresav', 'kyzz', 'pitucode', 'apicloud'];
+const SOURCE_ORDER = ['local', 'dinonic', 'nexray', 'theresav', 'kyzz', 'pitucode'];
 const CATEGORY_ALIASES = { download: 'downloader', game: 'games', news: 'berita' };
 // fitur sama, nama beda
 const NAME_ALIASES = { yts: 'youtube', npm: 'npmjs', lirik: 'lyrics', cnbc: 'cnbcindonesia', hdvid: 'hdvideo', duckai: 'duck' };
@@ -190,8 +190,7 @@ function isUsableClone(cloneEndpoint, requiredTier, settingMap) {
 // endpoint dinonic buat fitur yang sama, dicoba duluan sebelum endpoint yang dipanggil. null = nggak ada.
 // Sumber lokal (scraper sendiri) nggak didahului dinonic: dinonic jadi cadangan aja.
 async function findDinonicLead(endpoint, requiredTier) {
-  // api-cloud dipasang karena sumber lain rusak, jadi nggak didahului dinonic
-  if (endpoint.source === 'dinonic' || endpoint.source === 'local' || endpoint.source === 'apicloud') return null;
+  if (endpoint.source === 'dinonic' || endpoint.source === 'local') return null;
   const settingMap = await readEndpointSettings();
   return (cloneGroups.get(readCloneKey(endpoint)) || [])
     .find((cloneEndpoint) => cloneEndpoint.source === 'dinonic' && isUsableClone(cloneEndpoint, requiredTier, settingMap)) || null;
