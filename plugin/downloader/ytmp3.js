@@ -9,7 +9,8 @@ async function readYoutubeAudio(youtubeUrl, cdn) {
   const upstreamJson = await upstreamResponse.json().catch(() => null);
   const result = upstreamJson && upstreamJson.result;
   if (!upstreamResponse.ok || !result || !result.audio || !result.audio.downloadUrl) {
-    throw Object.assign(new Error('Upstream gagal'), { statusCode: upstreamResponse.status === 400 ? 400 : 502, publicMessage: 'Endpoint lagi error. Coba lagi nanti ya.' });
+    const upstreamMessage = upstreamJson && (upstreamJson.error || upstreamJson.message);
+    throw Object.assign(new Error(`api-cloud jawab ${upstreamResponse.status}${upstreamMessage ? ': ' + upstreamMessage : ''}`), { statusCode: upstreamResponse.status === 400 ? 400 : 502, publicMessage: 'Endpoint lagi error. Coba lagi nanti ya.' });
   }
   // mp3 di-upload ulang ke CDN biar linknya awet
   let audioUrl = result.audio.downloadUrl;
