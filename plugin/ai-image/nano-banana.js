@@ -1,24 +1,6 @@
 'use strict';
 const { proxyKyzz } = require('../../lib/kyzzProxy');
-
-// cadangan kalau kyzz gagal: api-cloud text2img, kalau ditolak pakai turbo-image.
-// Apikey diambil dari env APICLOUD_API_KEY, jangan ditulis di kode.
-async function makeImage(prompt, cdn) {
-  const apiKey = process.env.APICLOUD_API_KEY;
-  if (!apiKey) throw Object.assign(new Error('Upstream gagal'), { statusCode: 503, publicMessage: 'Endpoint ini belum siap. Coba lagi nanti ya.' });
-  let lastStatus = null;
-  for (const imagePath of [`/ai/text2img?prompt=${encodeURIComponent(prompt)}`, `/ai/turbo-image?raw=1&prompt=${encodeURIComponent(prompt)}`]) {
-    const upstreamResponse = await fetch('https://api-cloud.my.id' + imagePath, { headers: { 'x-api-key': apiKey }, signal: AbortSignal.timeout(120000) }).catch(() => null);
-    const contentType = (upstreamResponse && upstreamResponse.headers.get('content-type')) || '';
-    if (!upstreamResponse || !upstreamResponse.ok || !contentType.startsWith('image/')) {
-      lastStatus = upstreamResponse ? upstreamResponse.status : 'timeout';
-      continue;
-    }
-    const uploaded = await cdn.uploadBuffer(Buffer.from(await upstreamResponse.arrayBuffer()), `ac_${Date.now()}.${contentType.includes('png') ? 'png' : 'jpg'}`, contentType.split(';')[0].trim());
-    return { url: uploaded.url, type: uploaded.type, size: uploaded.size };
-  }
-  throw Object.assign(new Error(`api-cloud jawab ${lastStatus}`), { statusCode: 502, publicMessage: 'Endpoint lagi error. Coba lagi nanti ya.' });
-}
+const { makeImage } = require('../../lib/apicloudProxy');
 
 module.exports = {
   name: "Nano Banana",
