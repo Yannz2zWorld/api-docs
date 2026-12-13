@@ -1,6 +1,6 @@
 'use strict';
 const { proxyNexray } = require('../../lib/nexrayProxy');
-const { proxyApicloud, readYoutubeAudio } = require('../../lib/apicloudProxy');
+const { proxyApicloud, readYoutubeAudio } = require('../../lib/kyzzProxy');
 
 module.exports = {
   name: 'YT-Play',

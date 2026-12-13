@@ -1,5 +1,5 @@
 'use strict';
-const { readYoutubeAudio } = require('../../lib/apicloudProxy');
+const { readYoutubeAudio } = require('../../lib/kyzzProxy');
 
 module.exports = {
   name: 'YouTube-MP3',

@@ -1,6 +1,5 @@
 'use strict';
-const { proxyKyzz } = require('../../lib/kyzzProxy');
-const { makeImage } = require('../../lib/apicloudProxy');
+const { proxyKyzz, makeImage } = require('../../lib/kyzzProxy');
 
 module.exports = {
   name: "Nano Banana",
