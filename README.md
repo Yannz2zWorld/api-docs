@@ -83,17 +83,23 @@ Sumbernya ketahuan dari isian `source` di tiap file.
 
 | Sumber | Jumlah | Apikey |
 |--------|--------|--------|
+| dinonic | 155 | tidak |
 | nexray | 188 (yang rusak sudah dihapus) | tidak |
-| theresav | 23 (termasuk 6 NSFW: ass, bdsm, cum, gangbang, hentai, masturbation) | ya, env `THERESAV_API_KEY` |
-| kyzz | 736 | ya, env `KYZZ_API_KEY` |
+| kyzz | 736 (plan ikut kyzz: premium → Premium, vip → SULTAN) | ya, env `KYZZ_API_KEY` |
 | pitucode | 1 | ya, env `PITUCODE_API_KEY` |
+| botcahx | 329 (yang lolos uji; botcahx nggak bagi plan per endpoint) | ya, env `BOTCAHX_API_KEY` |
+| siputzx | 5 | tidak |
+| apicloud | 128 (yang lolos uji; `/premium/*` → Premium) | ya, env `APICLOUD_API_KEY` |
+| anabot | 2 | tidak (key gratis bawaan) |
+| somerandom | 1 | tidak |
+| theresav | 419 (kategori Premium di theresav → Premium) | ya, env `THERESAV_API_KEY` |
 
 Di Docs, endpoint dari luar tampil biasa (asal nggak kelihatan). Di Dev Panel, ada badge sumber dan filter per sumber.
 Media hasil dari luar di-upload ulang ke CDN sendiri biar link-nya nggak bocor.
 Path kyzz yang bentrok sama endpoint lama dikasih akhiran `-v2`. Nama file yang bentrok juga dikasih akhiran (`chatgpt-v2.js`, `brat-v3.js`).
 
 **Clone**: fitur yang sama dari sumber beda (misal `/api/ai/gemini` & `/api/ai/gemini-v2`) cuma tampil 1 di Docs
-(urutan: lokal, nexray, theresav, kyzz). Kalau yang utama error dari sumbernya, request otomatis dicoba ke clone berikutnya.
+(urutan: lokal, dinonic, nexray, kyzz, pitucode, botcahx, siputzx, apicloud, anabot, somerandom, theresav). Kalau yang utama error dari sumbernya, request otomatis dicoba ke clone berikutnya.
 Path clone tetap jalan kalau dipanggil langsung. Diatur di `services/endpointService.js`.
 Daftar endpoint di Docs dan Panel diurutkan A–Z (kategori, lalu nama).
 **Apikey sumber belum premium**: role apikey kyzz & daftar endpoint premium kyzz dicek tiap 30 menit (`lib/kyzzProxy.js`).
