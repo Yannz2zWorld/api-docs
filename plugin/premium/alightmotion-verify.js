@@ -6,7 +6,7 @@ module.exports = {
   category: "Premium",
   path: "/api/premium/alightmotion/verify",
   method: 'GET',
-  premium: false,
+  premium: true,
   source: 'theresav',
   description: "Verify Alight Motion Premium (Premium: 60/day, VIP: 150/day)",
   parameters: [

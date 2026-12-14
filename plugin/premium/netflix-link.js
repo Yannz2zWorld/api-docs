@@ -6,7 +6,7 @@ module.exports = {
   category: "Premium",
   path: "/api/premium/netflix/link",
   method: 'GET',
-  premium: false,
+  premium: true,
   source: 'theresav',
   description: "Generate Netflix device login links (Premium: 40/day, VIP: 80/day).",
   parameters: [

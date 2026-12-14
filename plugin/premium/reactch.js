@@ -6,7 +6,7 @@ module.exports = {
   category: "Premium",
   path: "/api/premium/reactch",
   method: 'GET',
-  premium: false,
+  premium: true,
   source: 'theresav',
   description: "Automated WhatsApp channel reaction service utilising high-speed VIP infrastructure (Premium & VIP only).",
   parameters: [

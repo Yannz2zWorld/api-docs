@@ -6,7 +6,7 @@ module.exports = {
   category: "Premium",
   path: "/api/premium/viu",
   method: 'GET',
-  premium: false,
+  premium: true,
   source: 'theresav',
   description: "Get a random Viu Premium account (Premium: 40/day, VIP: 80/day).",
   parameters: [],

@@ -6,7 +6,7 @@ module.exports = {
   category: "Anime Hen",
   path: "/api/anime-hen/nekopoi/hentai-list",
   method: 'GET',
-  premium: false,
+  premium: true,
   source: 'kyzz',
   description: "Ambil katalog daftar seri Hentai lengkap terindeks dari A sampai Z di Nekopoi",
   parameters: [],

@@ -6,7 +6,7 @@ module.exports = {
   category: "Anime Hen",
   path: "/api/anime-hen/nekopoi/home",
   method: 'GET',
-  premium: false,
+  premium: true,
   source: 'kyzz',
   description: "Ambil konten rekomendasi, episode terbaru, info terkini, dan JAV terbaru dari Nekopoi",
   parameters: [],

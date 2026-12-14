@@ -6,7 +6,7 @@ module.exports = {
   category: "Premium",
   path: "/api/premium/netflix/countries",
   method: 'GET',
-  premium: false,
+  premium: true,
   source: 'theresav',
   description: "Retrieve available Netflix countries with country names and account counts (Premium: 40/day, VIP: 80/day).",
   parameters: [],
