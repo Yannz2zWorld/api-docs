@@ -426,6 +426,39 @@ router.get('/panel/api/health', async (request, response, next) => {
   }
 });
 
+// sumber backend apiz2z. Isi apikey nggak pernah dikirim, cuma udah diisi atau belum.
+const BACKEND_PROVIDERS = [
+  { source: 'local', name: 'Lokal (scraper sendiri)', baseUrl: '-', keyEnv: '' },
+  { source: 'dinonic', name: 'Dinonic', baseUrl: 'https://api.dinonic.web.id', keyEnv: 'DINONIC_API_KEY' },
+  { source: 'nexray', name: 'Nexray', baseUrl: 'https://api.nexray.eu.cc', keyEnv: '' },
+  { source: 'kyzz', name: 'Kyzz', baseUrl: 'https://api.kyzzz.xyz', keyEnv: 'KYZZ_API_KEY' },
+  { source: 'pitucode', name: 'Pitucode', baseUrl: 'https://api.pitucode.com', keyEnv: 'PITUCODE_API_KEY' },
+  { source: 'theresav', name: 'Theresav', baseUrl: 'https://api.theresav.eu', keyEnv: 'THERESAV_API_KEY' }
+];
+
+router.get('/panel/api/providers', async (request, response, next) => {
+  try {
+    const healthReport = await healthService.readHealthReport(await endpointService.listEndpointsForHealth());
+    const shownPaths = new Set((await endpointService.listEndpoints()).map((endpoint) => endpoint.path));
+    const providers = BACKEND_PROVIDERS.map((provider) => ({
+      ...provider, keySet: provider.keyEnv ? Boolean(process.env[provider.keyEnv]) : null,
+      endpointCount: 0, shownCount: 0, ok: 0, error: 0, userErrors: 0
+    }));
+    for (const endpoint of healthReport.endpoints) {
+      const provider = providers.find((item) => item.source === endpoint.source);
+      if (!provider) continue;
+      provider.endpointCount += 1;
+      if (shownPaths.has(endpoint.path)) provider.shownCount += 1;
+      if (endpoint.checkStatus === 'ok') provider.ok += 1;
+      if (endpoint.checkStatus === 'error') provider.error += 1;
+      if (endpoint.lastErrorFrom === 'user') provider.userErrors += 1;
+    }
+    response.json({ success: true, providers });
+  } catch (error) {
+    sendHealthError(response, error, next);
+  }
+});
+
 // 1 batch cek. Panel manggil berulang sampai remaining 0, runStartedAt dikirim balik biar lanjut dari putaran yang sama.
 router.post('/panel/api/health/run', async (request, response, next) => {
   try {

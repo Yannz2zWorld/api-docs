@@ -34,6 +34,7 @@
         <button type="button" data-tab="dev-keys">API Key</button>
         <button type="button" data-tab="endpoints">Endpoint</button>
         <button type="button" data-tab="health">Kesehatan API</button>
+        <button type="button" data-tab="providers">Provider</button>
         <button type="button" data-tab="settings">Setelan</button>
       </div>
 
@@ -231,6 +232,14 @@
           <p class="muted small-text" data-part="health-count"></p>
         </section>
         <div class="list" data-part="health-list"></div>
+      </div>
+
+      <div data-panel="providers" hidden>
+        <section class="card section">
+          <div class="row space-between"><h2 class="section-title">Provider</h2><span class="muted small-text" data-part="provider-count"></span></div>
+          <p class="section-note">apiz2z jadi pintu utama. Provider di bawah ini backend-nya: kalau satu gagal, fitur yang sama dicoba ke provider lain. Isi apikey nggak ditampilin, cuma statusnya.</p>
+        </section>
+        <div class="list" data-part="provider-list"></div>
       </div>
 
       <div data-panel="settings" hidden>

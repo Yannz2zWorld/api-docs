@@ -47,6 +47,7 @@
     if (tabName === 'dev-keys') loadDevKeys();
     if (tabName === 'endpoints') loadEndpoints();
     if (tabName === 'health') loadHealth();
+    if (tabName === 'providers') loadProviders();
     if (tabName === 'settings' && !loadedTabs.has('settings')) loadSettings();
     loadedTabs.add(tabName);
   }
@@ -1010,6 +1011,29 @@
       ? `Jatah apikey kyzz (${kyzzQuota.role || 'free'}): sisa ${kyzzQuota.remaining} dari ${kyzzQuota.dailyLimit} request hari ini, reset ${YannApi.formatTime(kyzzQuota.resetAt)}.`
       : 'Jatah apikey kyzz nggak bisa dicek sekarang.';
     renderHealth();
+  }
+
+  // ---------- Provider ----------
+  async function loadProviders() {
+    const providerResult = await YannApi.request('/panel/api/providers');
+    if (!providerResult.ok) return YannApi.showToast(providerResult.data.message || 'Daftar provider gagal diambil.');
+    const providers = providerResult.data.providers;
+    findPart('provider-count').textContent = `${providers.length} provider`;
+    findPart('provider-list').innerHTML = providers.map((provider) => {
+      const keyBadge = provider.keySet === null
+        ? '<span class="badge">Tanpa apikey</span>'
+        : provider.keySet ? '<span class="badge good">Apikey terisi</span>' : '<span class="badge danger">Apikey kosong</span>';
+      return `
+      <article class="card section">
+        <div class="row space-between">
+          <span class="list-title">${YannApi.escapeText(provider.name)}</span>
+          <span class="row"><span class="badge accent-blue">${YannApi.escapeText(provider.source)}</span>${keyBadge}</span>
+        </div>
+        <div class="endpoint-path">${YannApi.escapeText(provider.baseUrl)}</div>
+        <div class="muted small-text">${provider.endpointCount} endpoint · ${provider.shownCount} tampil di Docs · ${provider.endpointCount - provider.shownCount} cadangan/disembunyiin</div>
+        <div class="muted small-text">Sehat ${provider.ok} · error pas dicek ${provider.error} · error dari user ${provider.userErrors}</div>
+      </article>`;
+    }).join('');
   }
 
   // cek dijalanin per batch (maks ~40 detik per batch) sampai semua kelar
