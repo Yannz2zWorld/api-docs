@@ -121,7 +121,8 @@ async function checkPremiumAccess(request, response, requiredTier) {
 // ---------- Clone: fitur yang sama dari sumber beda ----------
 // Docs cuma nampilin 1 per fitur. Kalau yang utama error dari sumbernya, request yang sama dicoba ke clone berikutnya.
 // Dinonic sumber utama: kalau fiturnya ada di Dinonic, Dinonic dicoba duluan, sisanya jadi cadangan.
-const SOURCE_ORDER = ['local', 'dinonic', 'nexray', 'theresav', 'kyzz', 'pitucode'];
+// Theresav paling akhir: cadangan kalau sumber lain gagal.
+const SOURCE_ORDER = ['local', 'dinonic', 'nexray', 'kyzz', 'pitucode', 'theresav'];
 const CATEGORY_ALIASES = { download: 'downloader', game: 'games', news: 'berita' };
 // fitur sama, nama beda
 const NAME_ALIASES = { yts: 'youtube', npm: 'npmjs', lirik: 'lyrics', cnbc: 'cnbcindonesia', hdvid: 'hdvideo', duckai: 'duck' };
@@ -166,7 +167,7 @@ function addToCloneGroup(endpoint) {
   if (!cloneGroups.has(cloneKey)) cloneGroups.set(cloneKey, []);
   const cloneGroup = cloneGroups.get(cloneKey);
   cloneGroup.push(endpoint);
-  // yang utama: sumber lokal dulu, terus dinonic, nexray, theresav, kyzz. Path tanpa -v2 didahulukan.
+  // yang utama: sumber lokal dulu, terus dinonic, nexray, kyzz, pitucode, theresav. Path tanpa -v2 didahulukan.
   cloneGroup.sort((firstEndpoint, secondEndpoint) =>
     (SOURCE_ORDER.indexOf(firstEndpoint.source || 'local') - SOURCE_ORDER.indexOf(secondEndpoint.source || 'local'))
     || (firstEndpoint.path.length - secondEndpoint.path.length));
