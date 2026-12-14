@@ -433,6 +433,11 @@ const BACKEND_PROVIDERS = [
   { source: 'nexray', name: 'Nexray', baseUrl: 'https://api.nexray.eu.cc', keyEnv: '' },
   { source: 'kyzz', name: 'Kyzz', baseUrl: 'https://api.kyzzz.xyz', keyEnv: 'KYZZ_API_KEY' },
   { source: 'pitucode', name: 'Pitucode', baseUrl: 'https://api.pitucode.com', keyEnv: 'PITUCODE_API_KEY' },
+  { source: 'botcahx', name: 'Botcahx', baseUrl: 'https://api.botcahx.eu.org', keyEnv: 'BOTCAHX_API_KEY' },
+  { source: 'siputzx', name: 'Siputzx', baseUrl: 'https://api.siputzx.my.id', keyEnv: '' },
+  { source: 'apicloud', name: 'Api-Cloud', baseUrl: 'https://api-cloud.my.id', keyEnv: 'APICLOUD_API_KEY' },
+  { source: 'anabot', name: 'Anabot', baseUrl: 'https://anabot.my.id', keyEnv: '' },
+  { source: 'somerandom', name: 'Some Random API', baseUrl: 'https://some-random-api.com', keyEnv: '' },
   { source: 'theresav', name: 'Theresav', baseUrl: 'https://api.theresav.eu', keyEnv: 'THERESAV_API_KEY' }
 ];
 

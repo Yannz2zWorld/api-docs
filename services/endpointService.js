@@ -122,7 +122,7 @@ async function checkPremiumAccess(request, response, requiredTier) {
 // Docs cuma nampilin 1 per fitur. Kalau yang utama error dari sumbernya, request yang sama dicoba ke clone berikutnya.
 // Dinonic sumber utama: kalau fiturnya ada di Dinonic, Dinonic dicoba duluan, sisanya jadi cadangan.
 // Theresav paling akhir: cadangan kalau sumber lain gagal.
-const SOURCE_ORDER = ['local', 'dinonic', 'nexray', 'kyzz', 'pitucode', 'theresav'];
+const SOURCE_ORDER = ['local', 'dinonic', 'nexray', 'kyzz', 'pitucode', 'botcahx', 'siputzx', 'apicloud', 'anabot', 'somerandom', 'theresav'];
 const CATEGORY_ALIASES = { download: 'downloader', game: 'games', news: 'berita' };
 // fitur sama, nama beda
 const NAME_ALIASES = { yts: 'youtube', npm: 'npmjs', lirik: 'lyrics', cnbc: 'cnbcindonesia', hdvid: 'hdvideo', duckai: 'duck' };
