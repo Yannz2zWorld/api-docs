@@ -10,7 +10,6 @@ module.exports = {
   source: 'botcahx',
   description: "Bikin Jadi Pixar.",
   parameters: [
-    { name: "s", required: true, description: "s" },
     { name: "url", required: true, example: "https://httpbin.org/image/jpeg", description: "Link" }
   ],
   async run({ values, cdn }) {

@@ -10,8 +10,7 @@ module.exports = {
   source: 'botcahx',
   description: "Bikin Generate Lirik.",
   parameters: [
-    { name: "prompt", required: true, description: "Prompt" },
-    { name: "s", required: true, description: "s" }
+    { name: "prompt", required: true, description: "Prompt" }
   ],
   async run({ values, cdn }) {
     return proxyBotcahx("/api/maker/generateLirik", 'GET', values, cdn);
