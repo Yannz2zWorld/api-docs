@@ -189,9 +189,10 @@ function isUsableClone(cloneEndpoint, requiredTier, settingMap) {
 }
 
 // endpoint dinonic buat fitur yang sama, dicoba duluan sebelum endpoint yang dipanggil. null = nggak ada.
-// Sumber lokal (scraper sendiri) & theresav nggak didahului dinonic: bentuk jawabannya tetap, dinonic jadi cadangan aja.
+// Sumber lokal (scraper sendiri), theresav, botcahx, apicloud, siputzx & anabot nggak didahului dinonic:
+// bentuk jawabannya tetap (dipakai langsung sama bot), dinonic jadi cadangan aja.
 async function findDinonicLead(endpoint, requiredTier) {
-  if (['dinonic', 'local', 'theresav'].includes(endpoint.source)) return null;
+  if (['dinonic', 'local', 'theresav', 'botcahx', 'apicloud', 'siputzx', 'anabot'].includes(endpoint.source)) return null;
   const settingMap = await readEndpointSettings();
   return (cloneGroups.get(readCloneKey(endpoint)) || [])
     .find((cloneEndpoint) => cloneEndpoint.source === 'dinonic' && isUsableClone(cloneEndpoint, requiredTier, settingMap)) || null;
