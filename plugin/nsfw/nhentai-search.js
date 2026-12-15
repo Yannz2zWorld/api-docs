@@ -10,7 +10,7 @@ module.exports = {
   source: 'botcahx',
   description: "Nhentai Search.",
   parameters: [
-    { name: "Query", required: true, description: "Query" }
+    { name: "query", required: true, example: "neko", description: "Kata kunci" }
   ],
   async run({ values, cdn }) {
     return proxyBotcahx("/api/webzone/nhentai-search", 'GET', values, cdn);
