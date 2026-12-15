@@ -12,7 +12,7 @@ module.exports = {
   parameters: [
     { name: "url", required: false, description: "Link" },
     { name: "language", required: false, description: "language" },
-    { name: "action", required: true, description: "Pilihan: transcribe, get, list, summarize, translate, flashcards, quiz" },
+    { name: "action", required: false, description: "Pilihan: transcribe, get, list, summarize, translate, flashcards, quiz" },
     { name: "id", required: false, description: "ID" }
   ],
   async run({ values, cdn }) {

@@ -13,7 +13,7 @@ module.exports = {
     { name: "prompt", required: false, description: "Prompt" },
     { name: "vocal", required: false, example: "random", description: "vocal" },
     { name: "instrumental", required: false, description: "instrumental" },
-    { name: "action", required: true, description: "Jenis aksi" },
+    { name: "action", required: false, description: "Jenis aksi" },
     { name: "id", required: false, description: "ID" }
   ],
   async run({ values, cdn }) {

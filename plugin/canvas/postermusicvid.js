@@ -10,7 +10,7 @@ module.exports = {
   source: 'apicloud',
   description: "Bikin gambar Poster Music Video.",
   parameters: [
-    { name: "songs", required: true, description: "songs" },
+    { name: "songs", required: false, description: "songs" },
     { name: "duration", required: false, example: "10", description: "duration" },
     { name: "image", required: false, example: "https://httpbin.org/image/jpeg", description: "Link gambar" },
     { name: "taskId", required: false, description: "taskId" }
