@@ -273,7 +273,8 @@ function sendPage(response, pageName, statusCode = 200) {
   }
   let pageHtml = pageCache.get(pageName);
   const cookieHeader = response.req.headers.cookie || '';
-  // Buka web = animasi pembuka diputar: diputar lagi kalau udah lewat 10 detik dari animasi terakhir (cookie hangus sendiri setelah 10 detik).
+  // Buka web = animasi pembuka diputar: diputar lagi kalau udah lewat 30 menit dari animasi terakhir,
+  // jadi refresh biasa nggak kena animasi pembuka lagi.
   // Nilainya "2" supaya cookie lama "1" (yang berlaku sampai browser ditutup) nggak bikin animasi ketahan.
   const isOpening = !['404', 'maintenance'].includes(pageName) && !/(?:^|;\s*)yannz_intro=2/.test(cookieHeader);
   // Pas buka web harus lolos verifikasi keamanan dulu (endpoint /api nggak kena)
@@ -282,7 +283,7 @@ function sendPage(response, pageName, statusCode = 200) {
   }
   if (isOpening) {
     pageHtml = pageHtml.replace('<html lang="id">', '<html lang="id" class="intro">');
-    response.append('Set-Cookie', 'yannz_intro=2; Max-Age=10; Path=/; SameSite=Lax; Secure; HttpOnly');
+    response.append('Set-Cookie', 'yannz_intro=2; Max-Age=1800; Path=/; SameSite=Lax; Secure; HttpOnly');
   }
   response.status(statusCode).set('Cache-Control', 'no-store').type('html').send(pageHtml);
 }

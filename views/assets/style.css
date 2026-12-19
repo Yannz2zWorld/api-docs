@@ -482,31 +482,31 @@ body.verify-page::before { display: none; }
 /* 2. Grid latar kebuka dari atas ke bawah */
 body::before {
   content: ''; position: fixed; inset: 0; z-index: -1; background: var(--paper);
-  transform-origin: bottom; animation: grid-reveal 0.7s ease-out var(--enter-delay) both; pointer-events: none;
+  transform-origin: bottom; animation: grid-reveal 0.35s ease-out var(--enter-delay) both; pointer-events: none;
 }
 @keyframes grid-reveal { from { transform: scaleY(1); } to { transform: scaleY(0); } }
 
 /* 3. Topbar turun dan mantul dikit */
-.topbar { animation: drop-in 0.5s cubic-bezier(.2, 1.4, .4, 1) var(--enter-delay) both; }
-@keyframes drop-in { from { transform: translateY(-120%); opacity: 0; } to { transform: none; opacity: 1; } }
+.topbar { animation: drop-in 0.28s ease-out var(--enter-delay) both; }
+@keyframes drop-in { from { transform: translateY(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* 4 + 5. Kartu naik satu-satu, bayangannya "jatuh" belakangan */
-main > *, .info-cards > * { animation: rise-in 0.45s ease var(--enter-delay) both; }
-main > .card, .info-cards > .card, .login-wrap > .card { animation: rise-in 0.45s ease both; }
-@keyframes rise-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-main > :nth-child(1) { animation-delay: calc(var(--enter-delay) + 0.08s), calc(var(--enter-delay) + 0.5s); }
-main > :nth-child(2) { animation-delay: calc(var(--enter-delay) + 0.14s), calc(var(--enter-delay) + 0.56s); }
-main > :nth-child(3) { animation-delay: calc(var(--enter-delay) + 0.20s), calc(var(--enter-delay) + 0.62s); }
-main > :nth-child(4) { animation-delay: calc(var(--enter-delay) + 0.26s), calc(var(--enter-delay) + 0.68s); }
-main > :nth-child(5) { animation-delay: calc(var(--enter-delay) + 0.32s), calc(var(--enter-delay) + 0.74s); }
-main > :nth-child(n+6) { animation-delay: calc(var(--enter-delay) + 0.38s), calc(var(--enter-delay) + 0.8s); }
-.info-cards > :nth-child(2) { animation-delay: calc(var(--enter-delay) + 0.06s), calc(var(--enter-delay) + 0.46s); }
-.info-cards > :nth-child(3) { animation-delay: calc(var(--enter-delay) + 0.12s), calc(var(--enter-delay) + 0.52s); }
-.info-cards > :nth-child(4) { animation-delay: calc(var(--enter-delay) + 0.18s), calc(var(--enter-delay) + 0.58s); }
-.info-cards > :nth-child(1) { animation-delay: calc(var(--enter-delay) + 0s), calc(var(--enter-delay) + 0.4s); }
+main > *, .info-cards > * { animation: rise-in 0.24s ease var(--enter-delay) both; }
+main > .card, .info-cards > .card, .login-wrap > .card { animation: rise-in 0.24s ease both; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+main > :nth-child(1) { animation-delay: calc(var(--enter-delay) + 0.03s), calc(var(--enter-delay) + 0.2s); }
+main > :nth-child(2) { animation-delay: calc(var(--enter-delay) + 0.06s), calc(var(--enter-delay) + 0.23s); }
+main > :nth-child(3) { animation-delay: calc(var(--enter-delay) + 0.09s), calc(var(--enter-delay) + 0.26s); }
+main > :nth-child(4) { animation-delay: calc(var(--enter-delay) + 0.12s), calc(var(--enter-delay) + 0.29s); }
+main > :nth-child(5) { animation-delay: calc(var(--enter-delay) + 0.15s), calc(var(--enter-delay) + 0.32s); }
+main > :nth-child(n+6) { animation-delay: calc(var(--enter-delay) + 0.18s), calc(var(--enter-delay) + 0.35s); }
+.info-cards > :nth-child(2) { animation-delay: calc(var(--enter-delay) + 0.03s), calc(var(--enter-delay) + 0.18s); }
+.info-cards > :nth-child(3) { animation-delay: calc(var(--enter-delay) + 0.06s), calc(var(--enter-delay) + 0.21s); }
+.info-cards > :nth-child(4) { animation-delay: calc(var(--enter-delay) + 0.09s), calc(var(--enter-delay) + 0.24s); }
+.info-cards > :nth-child(1) { animation-delay: calc(var(--enter-delay) + 0s), calc(var(--enter-delay) + 0.15s); }
 
 /* 6. Judul muncul kayak diketik */
-main h1 { width: fit-content; max-width: 100%; animation: type-in 0.7s steps(14) calc(var(--enter-delay) + 0.2s) both; }
+main h1 { width: fit-content; max-width: 100%; animation: type-in 0.3s steps(10) calc(var(--enter-delay) + 0.08s) both; }
 @keyframes type-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 
 /* 7. Tombol: udah ada di .button:active (turun 2px, bayangan hilang). Biar halus: */
