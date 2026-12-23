@@ -20,6 +20,6 @@ module.exports = {
     if (description) channel.description = description;
     const imageBuffer = await drawYoutubeChannel(channel, { theme: String(values.theme || '').toLowerCase(), bannerLink: values.banner });
     const uploaded = await cdn.uploadBuffer(imageBuffer, 'ytchannel.jpg', 'image/jpeg');
-    return { url: uploaded.url, name: channel.name, username: channel.handle, stats: channel.labels.find((label) => !label.startsWith('@')) || '' };
+    return { url: uploaded.url, name: channel.name, username: channel.handle, stats: channel.stats };
   }
 };
