@@ -12,6 +12,7 @@
     "build": "echo 'Build Complete'"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@neondatabase/serverless": "^1.0.2",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",

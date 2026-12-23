@@ -155,6 +155,8 @@ const cloneGroups = new Map();
 // contoh: /api/ai/gemini & /api/ai/gemini-v2, /api/berita/cnn & /api/news/cnn,
 // /api/downloader/v1/instagram & /api/download/instagram -> kunci sama
 function readCloneKey(endpoint) {
+  // standalone: tiap versi memang beda, jangan digabung
+  if (endpoint.standalone) return endpoint.path;
   const mainPath = SAME_FEATURE_PATHS[endpoint.path] || endpoint.path;
   const pathParts = mainPath.replace(/-v\d+$/, '').split('/').slice(2).filter((pathPart) => !/^v\d+$/i.test(pathPart));
   const categoryPart = String(pathParts.shift() || '').toLowerCase();
