@@ -13,6 +13,7 @@ module.exports = {
     { name: "prompt", required: true, description: "Prompt" }
   ],
   async run({ values, cdn }) {
-    return proxyApicloud("/ai/claude-haiku", 'GET', values, cdn);
+    // sumbernya minta nama message, bukan prompt
+    return proxyApicloud("/ai/claude-haiku", 'GET', { message: values.prompt }, cdn);
   }
 };
